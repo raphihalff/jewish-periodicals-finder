@@ -34,7 +34,7 @@ from ..report import ACCEPT, REVIEW, SHORT, best_link, data_note, digital_status
 from . import jobs
 from .inputs import MAX_ROWS, parse_upload, query_from_fields
 from ..suggest import suggest
-from ..coverage import covers
+from ..coverage import covers, years_held
 
 HERE = Path(__file__).parent
 app = FastAPI(title="Jewish Periodicals Holdings Search (beta)", docs_url=None, redoc_url=None)
@@ -495,6 +495,7 @@ def build_view(job, items):
             "digital": _dedupe([(d[0] + (" (search-only)" if d[2] else " (subscription)" if d[1] == "RESTRICTED" else ""),
                                  d[3], d[4]) for d in digital], wy, wv, mine_text, run),
             "possible_digital": _dedupe([(d[0], d[3], d[4]) for d in possible]),
+            "online_counts": _online_counts(digital, possible, run or _catalog_run(sources)),
             "best_link": best_link(digital),
             "mine_holdings": {"text": _holdings_line([mine_text]), "from": mine_from} if mine_text else None,
             "fills": fills,
@@ -641,6 +642,49 @@ def _holdings_line(texts, limit=220, whole=False):
     parts.sort(key=year)
     line = "; ".join(parts)
     return line if len(line) <= limit else line[:limit].rsplit(";", 1)[0] + "; …"
+
+
+def _catalog_run(sources):
+    """The run (set of years) the libraries' confirmed records agree on, e.g. "1914-1939", or None.
+    Open runs ("1945-") and records without a closed range don't count."""
+    import re
+    from collections import Counter
+    runs = Counter()
+    for res in sources.values():
+        for h in res.get("hits", []):
+            if h["physical"] and h["score"] >= ACCEPT:
+                m = re.search(r"\b(1[5-9]\d\d|20\d\d)\s*[-–]\s*(1[5-9]\d\d|20\d\d)\b", h.get("dates") or "")
+                if m and int(m.group(1)) <= int(m.group(2)):
+                    runs[(int(m.group(1)), int(m.group(2)))] += 1
+    if not runs:
+        return None
+    (start, end), _ = runs.most_common(1)[0]
+    return run_years(start, end)
+
+
+def _online_counts(digital, possible, run):
+    """For the Online card: confirmed copies by kind of access, how many cover only part of
+    the run (when the run is known and the copy lists its years), and unconfirmed ones."""
+    by_platform = {}
+    for d in digital:                       # (platform, access, search_only, url, holdings, score)
+        by_platform.setdefault(d[0], []).append(d)
+    out = {"copies": len(by_platform), "free": 0, "subscription": 0, "search_only": 0, "onsite": 0,
+           "partial": 0, "whole": 0, "run": f"{min(run)}–{max(run)}" if run else "",
+           "unconfirmed": len({d[0] for d in possible} - set(by_platform))}
+    for copies in by_platform.values():
+        if any(d[1] == "OPEN" and not d[2] for d in copies):
+            out["free"] += 1
+        elif any(d[1] == "RESTRICTED" and not d[2] for d in copies):
+            out["subscription"] += 1
+        elif any(d[2] for d in copies):
+            out["search_only"] += 1
+        else:
+            out["onsite"] += 1
+        if run:
+            years = set().union(*(years_held(d[4]) or set() for d in copies))
+            if years:
+                out["whole" if run <= years else "partial"] += 1
+    return out
 
 
 def _dedupe(entries, want_year=None, want_vol=None, mine="", run=None):

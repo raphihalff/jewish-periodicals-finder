@@ -44,11 +44,21 @@
 {% if view %}
 {% if view.stats.titles == 1 %}
 <div class="stats">
-  <div class="stat go" data-goto="libs"><em class="kind">Library match</em><b>{{ view.stats.n_libraries }}</b><span>librar{{ 'y holds' if view.stats.n_libraries == 1 else 'ies hold' }} it within {{ view.radius }} mi of {{ view.center.label }}</span></div>
+  <div class="stat go" data-goto="libs"><em class="kind">Library match</em><b class="n{{ ' yes' if view.stats.n_libraries }}">{{ view.stats.n_libraries }}</b><span>librar{{ 'y holds' if view.stats.n_libraries == 1 else 'ies hold' }} it within {{ view.radius }} mi of {{ view.center.label }}</span></div>
   {% if view.stats.nearest_miles is not none %}<div class="stat go" data-goto="libs"><em class="kind">Nearest</em><b>{{ view.stats.nearest_miles }} mi</b><span>to the nearest: {{ view.stats.nearest }}</span></div>{% endif %}
-  {% if view.want %}<div class="stat go" data-goto="libs"><em class="kind">Wanted: {{ view.want.label }}</em><b>{{ view.want.n_yes }}</b><span>librar{{ 'y lists' if view.want.n_yes == 1 else 'ies list' }} holdings that include it{% if view.want.n_online %} · also online at {{ view.want.n_online }}{% endif %}</span></div>{% endif %}
-  <div class="stat go" data-goto="titles"><em class="kind">Unconfirmed library match</em><b>{{ view.stats.n_maybe_libraries }}</b><span>more librar{{ 'y has' if view.stats.n_maybe_libraries == 1 else 'ies have' }} a similar record — click the grey chips to compare</span></div>
-  {% if view.digital_on %}<div class="stat go" data-goto="online"><em class="kind">Online match</em><b style="font-size:1.1rem">{{ view.stats.status }}</b><span>{{ {"Open online": "free to read online", "Subscription": "online with a library login", "Search-only scan": "scanned, but search-only (copyright)", "Unconfirmed match": "only a similar title found online — open the links to confirm", "None found": "no digital copy found"}[view.stats.status] }}</span></div>{% endif %}
+  {% if view.want %}<div class="stat go" data-goto="libs"><em class="kind">Wanted: {{ view.want.label }}</em><b class="n{{ ' yes' if view.want.n_yes }}">{{ view.want.n_yes }}</b><span>librar{{ 'y lists' if view.want.n_yes == 1 else 'ies list' }} holdings that include it{% if view.want.n_online %} · also online at {{ view.want.n_online }}{% endif %}</span></div>{% endif %}
+  <div class="stat go" data-goto="titles"><em class="kind">Unconfirmed library match</em><b class="n{{ ' unsure' if view.stats.n_maybe_libraries }}">{{ view.stats.n_maybe_libraries }}</b><span>more librar{{ 'y has' if view.stats.n_maybe_libraries == 1 else 'ies have' }} a similar record — click the grey chips to compare</span></div>
+  {% if view.digital_on %}<div class="stat go" data-goto="online"><em class="kind">Online match</em><b class="n status s-{{ view.stats.status.split(' ')[0].split('–')[0] }}" style="font-size:1.1rem">{{ view.stats.status }}</b><span>{{ {"Open online": "free to read online", "Subscription": "online with a library login", "Search-only scan": "scanned, but search-only (copyright)", "Unconfirmed match": "only a similar title found online — open the links to confirm", "None found": "no digital copy found"}[view.stats.status] }}</span>
+    {% set oc = view.titles[0].online_counts if view.titles and view.titles[0].online_counts else none %}
+    {% if oc and (oc.copies or oc.unconfirmed) %}<span class="oc">
+      {%- set kinds = [] %}
+      {%- for k, word in [("free", "free"), ("subscription", "subscription"), ("search_only", "search-only"), ("onsite", "on-site only")] %}{% if oc[k] %}{% set _ = kinds.append(oc[k] ~ " " ~ word) %}{% endif %}{% endfor %}
+      {%- set rest = [] %}
+      {%- if oc.partial %}{% set _ = rest.append(oc.partial ~ " span" ~ ("s" if oc.partial == 1 else "") ~ " only part of the " ~ oc.run ~ " run") %}{% endif %}
+      {%- if oc.whole %}{% set _ = rest.append(oc.whole ~ " span" ~ ("s" if oc.whole == 1 else "") ~ " the whole " ~ oc.run ~ " run") %}{% endif %}
+      {%- if oc.copies %}<span class="n yes">{{ oc.copies }} confirmed cop{{ "y" if oc.copies == 1 else "ies" }}</span>{% if kinds %}: {{ kinds | join(", ") }}{% endif %}{% endif %}
+      {%- if rest %}{% if oc.copies %} · {% endif %}{{ rest | join(" · ") }}{% endif %}
+      {%- if oc.unconfirmed %}{% if oc.copies or rest %} · {% endif %}<span class="n unsure">{{ oc.unconfirmed }} unconfirmed</span>{% endif %}</span>{% endif %}</div>{% endif %}
 </div>
 {% else %}
 <div class="stats">
