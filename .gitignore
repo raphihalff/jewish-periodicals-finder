@@ -45,3 +45,6 @@ data/
 
 # a link to a cache folder kept elsewhere
 cache
+
+# the deploy server (user@host), private
+deploy/target
