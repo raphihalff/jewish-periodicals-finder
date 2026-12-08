@@ -3,7 +3,7 @@
   --bg: #f3eee3; --panel: #fbf8f1; --ink: #1e1a16; --muted: #6b6257; --line: #ddd3c2;
   --accent: #1f3a5f; --accent-ink: #fbf8f1; --accent-soft: #e2e8f1; --rule: #8a8f98;
   --held: #f6dfa0; --maybe: #ebe6dc; --ok: #d4ead2; --sub: #e2e6f1; --search: #f8edcf; --warn: #f6dfd3;
-  --yes: #cfe8c9; --unsure: #f7e4a3;
+  --yes: #cfe8c9;
   --radius: 8px; --gutter: 16px;
   font-family: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
 }
@@ -11,7 +11,7 @@
   :root { --bg: #17130f; --panel: #201b16; --ink: #ede6da; --muted: #a99f90; --line: #3a3229;
           --accent: #9db8e0; --accent-ink: #17130f; --accent-soft: #1f2a3a; --rule: #7d838c;
           --held: #5e4b1a; --maybe: #2d2721; --ok: #23402a; --sub: #262d40; --search: #4a3f1f; --warn: #51301f;
-          --yes: #2b4d2f; --unsure: #5a4a17; }
+          --yes: #2b4d2f; }
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--ink); font-size: 15px; line-height: 1.55; }
@@ -167,9 +167,10 @@ form:not(.basic) .basic-only { display: none; }
 .wildnote { color: var(--muted); font-size: .76rem; font-style: italic; white-space: nowrap; margin-left: 4px; cursor: help; }
 
 .stat .oc { display: block; margin-top: 4px; font-size: .85em; opacity: .85; }
-/* card numbers: green = confirmed, yellow = unconfirmed; the online status keeps its badge colour */
+/* card numbers: green = confirmed, unconfirmed styled like the grey chips; the online status keeps its badge colour */
 .stat b.n.yes, .stat b.n.unsure, .stat b.n.status { display: table; padding: 0 8px; border-radius: 6px; }
-.stat .n.yes { background: var(--yes); } .stat .n.unsure { background: var(--unsure); }
+.stat .n.yes { background: var(--yes); }
+.stat .n.unsure { background: var(--maybe); color: var(--muted); border: 1px dashed var(--muted); }   /* as the grey unconfirmed chips */
 .stat .oc .n { padding: 0 4px; border-radius: 4px; color: var(--ink); white-space: nowrap; }
 .stat.go .oc .n::after { content: none; }
 form.cancel { margin: 8px 0 0; }
