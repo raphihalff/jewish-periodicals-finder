@@ -93,9 +93,18 @@ def follow_up(connector, query, results, min_score=REVIEW):
                 res.hits.append(h)
 
 
-def search_all(connectors, query, pool, min_score=REVIEW) -> dict[str, SourceResult]:
-    """Every source at once, then the identifier follow-ups (see follow_up)."""
-    futures = {c.id: pool.submit(search_source, c, query, min_score) for c in connectors}
+def search_all(connectors, query, pool, min_score=REVIEW, progress=None) -> dict[str, SourceResult]:
+    """Every source at once, then the identifier follow-ups (see follow_up).
+    progress: optional object told when each source starts (started(id)) and answers
+    (answered(id, error)), e.g. for the web tool's waiting page."""
+    def run(c):
+        if progress:
+            progress.started(c.id)
+        res = search_source(c, query, min_score)
+        if progress:
+            progress.answered(c.id, bool(res.error))
+        return res
+    futures = {c.id: pool.submit(run, c) for c in connectors}
     results = {cid: f.result() for cid, f in futures.items()}
     for c in connectors:
         follow_up(c, query, results, min_score)

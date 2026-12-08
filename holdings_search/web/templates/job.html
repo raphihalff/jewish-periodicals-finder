@@ -13,6 +13,7 @@
 <div class="panel" id="progress-panel">
   <p id="progress-text">{% if job.status == "queued" %}Waiting for {{ job.queue_position }} earlier search(es)…{% else %}Searching {{ job.done }} of {{ job.total }} title(s)…{% endif %}</p>
   <div class="progress"><div id="bar" style="width: {{ (100 * job.done / job.total) | round }}%"></div></div>
+  <p id="source-progress" aria-live="polite"></p>
   <p class="hint">This page updates by itself. You can leave and come back — the link stays valid.</p>
 </div>
 <script>
@@ -21,9 +22,19 @@
       document.getElementById("bar").style.width = (100 * j.done / j.total) + "%";
       document.getElementById("progress-text").textContent = j.status === "queued"
         ? "Waiting for " + j.queue_position + " earlier search(es)…" : "Searching " + j.done + " of " + j.total + " title(s)…";
+      // live per-source line for the title being searched, so a slow library doesn't look like a stuck page
+      const s = j.sources, el = document.getElementById("source-progress");
+      if (s) {
+        let t = (j.total > 1 ? "Title " + s.title + ": " : "") + s.answered + " of " + s.total + " sources answered";
+        if (s.avg_secs !== null) t += " · average " + s.avg_secs + " s";
+        if (s.failed) t += " · " + s.failed + " failed";
+        if (s.slowest.length) t += " · still waiting for " + s.slowest.map(w => w.name + " (" + w.secs + " s)").join(", ");
+        else if (s.answered === s.total) t += " · finishing up…";
+        el.textContent = t;
+      } else el.textContent = "";
       if (j.status === "done" || j.status === "failed") location.reload();
       else if (j.done > {{ job.done }} && j.total > 1 && j.done % 10 === 0) location.reload();
-      else setTimeout(poll, 3000);
+      else setTimeout(poll, 2000);
     }).catch(() => setTimeout(poll, 5000));
   })();
 </script>

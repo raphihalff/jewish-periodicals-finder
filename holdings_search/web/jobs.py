@@ -114,7 +114,8 @@ def get_job(job_id):
         position = _db().execute(f"select count(*) from jobs where status in ('queued','running') and created < ? "
                                  f"and {same_lane}", (row[1], QUICK_MAX)).fetchone()[0]
     return {"id": row[0], "created": row[1], "status": row[2], "params": json.loads(row[3]), "total": row[4],
-            "done": row[5], "error": row[6], "queue_position": position}
+            "done": row[5], "error": row[6], "queue_position": position,
+            "sources": _progress[row[0]].summary() if row[2] == "running" and row[0] in _progress else None}
 
 
 def get_items(job_id):
@@ -122,6 +123,42 @@ def get_items(job_id):
     for idx, q, s in _db().execute("select idx, query, sources from items where job_id=? order by idx", (job_id,)):
         out.append({"idx": idx, "query": json.loads(q), "sources": json.loads(s) if s else None})
     return out
+
+
+class Progress:
+    """Which sources have answered for the title being searched now, for the waiting
+    page ("18 of 29 sources answered, still waiting for Yale"). In memory only."""
+
+    def __init__(self, ids, idx):
+        self.idx, self.total, self.lock = idx, len(ids), threading.Lock()
+        self.t0, self.begun, self.took, self.failed = time.time(), {}, {}, set()
+
+    def started(self, cid):
+        with self.lock:
+            self.begun[cid] = time.time()
+
+    def answered(self, cid, error):
+        with self.lock:
+            self.took[cid] = time.time() - self.begun.get(cid, self.t0)
+            if error:
+                self.failed.add(cid)
+
+    def summary(self):
+        from ..report import SHORT
+        now = time.time()
+        with self.lock:
+            waiting = sorted(((now - t, cid) for cid, t in self.begun.items() if cid not in self.took), reverse=True)
+            took = list(self.took.values())
+            failed = len(self.failed)
+        name = lambda cid: SHORT.get(cid) or (get_connector(cid).name.replace(" University Library", "")
+                                              .replace(" Libraries", "").replace(" Library", ""))
+        return {"title": self.idx + 1, "answered": len(took), "total": self.total, "failed": failed,
+                "avg_secs": round(sum(took) / len(took), 1) if took else None,
+                "elapsed": round(now - self.t0),
+                "slowest": [{"name": name(cid), "secs": round(secs)} for secs, cid in waiting[:3] if secs >= 3]}
+
+
+_progress: dict[str, Progress] = {}
 
 
 def ensure_worker():
@@ -145,6 +182,7 @@ def _worker(q):
         try:
             _run(job_id)
         except Exception as e:  # never let one job kill the worker
+            _progress.pop(job_id, None)
             with _db():
                 _db().execute("update jobs set status='failed', error=? where id=?", (f"{type(e).__name__}: {e}", job_id))
 
@@ -157,12 +195,16 @@ def _run(job_id):
     with db:
         db.execute("update jobs set status='running' where id=?", (job_id,))
     connectors = [get_connector(cid) for cid in job["params"]["sources"]]
-    with ThreadPoolExecutor(max_workers=8) as pool:
+    # Single titles ask every source at once (each source is a different library, so none gets
+    # more requests, only sooner); lists keep to 8 at a time, being long and run back to back.
+    workers = len(connectors) if lane(job["total"]) == "quick" else 8
+    with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
         for item in get_items(job_id):
             if item["sources"] is not None:
                 continue                         # finished before a restart
             q = Query(**{**item["query"], "held_years": set(item["query"].get("held_years") or [])})
-            results = search_all(connectors, q, pool, REVIEW)
+            _progress[job_id] = Progress([c.id for c in connectors], item["idx"])
+            results = search_all(connectors, q, pool, REVIEW, _progress[job_id])
             sources = {cid: {"error": r.error, "hits": [hit_dict(h) for h in r.hits],
                              "data": r.data, "as_of": r.as_of}
                        for cid, r in results.items()}
@@ -172,3 +214,4 @@ def _run(job_id):
                 db.execute("update jobs set done=done+1 where id=?", (job_id,))
     with db:
         db.execute("update jobs set status='done' where id=?", (job_id,))
+    _progress.pop(job_id, None)
