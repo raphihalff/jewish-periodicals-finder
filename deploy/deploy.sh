@@ -14,4 +14,4 @@ if [ "$1" = "--dry-run" ]; then
 fi
 rsync -az --delete --exclude __pycache__ --exclude .DS_Store $FILES "$TARGET:periodicals/"
 ssh "$TARGET" 'cd periodicals && docker build -q --network host -t periodicals-web . >/dev/null && docker compose up -d --force-recreate && sh build_site.sh'
-echo "deploy: done; the site answers $(curl -s -o /dev/null -w '%{http_code}' "${SITE_URL:-https://tsaytshriftn.yiddish.nu}/healthz") at /healthz (401 = up, password on)"
+echo "deploy: done; the site answers $(curl -s -o /dev/null -w '%{http_code}' "${SITE_URL:-https://tsaytshriftn.yiddish.nu}/healthz") at /healthz (200 = up)"

@@ -7,7 +7,6 @@ in `~/periodicals`, behind Apache (with mod_proxy) under DirectAdmin's nginx:
 |---|---|
 | `~/periodicals/holdings_search/` | the app (search engine + `web/`) |
 | `~/periodicals/Dockerfile`, `compose.yaml`, `requirements.txt`, `.dockerignore` | container recipe (Python 3.12 + YAZ) |
-| `~/periodicals/web_password` | beta password (user `beta`) — created on the server only, never committed |
 | `~/periodicals/cache/` | HTTP cache, Otzar title list, search jobs (created by the app) |
 | `~/periodicals/holdings_search/*.json` | saved title lists from other institutions (see the main README): built with `scripts/build_*.py`, copied to the server, not in git |
 | `~/domains/tsaytshriftn.yiddish.nu/public_html/.htaccess` | `deploy/htaccess-tsaytshriftn` — serves the public pages from `site/`, forwards everything else to the container |
@@ -39,10 +38,10 @@ server stays out of the repository; `DEPLOY_TARGET=<user>@<server>` works too. I
    ssh <user>@<server> 'cd periodicals && docker build -q --network host -t periodicals-web . && docker compose up -d --force-recreate && sh build_site.sh'
    ```
 
-3. **Check the site answers:** `curl -s -o /dev/null -w "%{http_code}\n" https://<site>/healthz` gives 200, or 401
-   while a password is set.
+3. **Check the site answers:** `curl -s -o /dev/null -w "%{http_code}\n" https://<site>/healthz` gives 200 (401 if you
+   have put a password on the app, below).
 
-The secret files on the server (`web_password`, `nli_key`, `europeana_key`) are never copied: `compose.yaml` hands
+The secret files on the server (`nli_key`, `europeana_key`) are never copied: `compose.yaml` hands
 them to the container, and a deploy leaves them alone. `.htaccess` is copied by hand, only when
 `deploy/htaccess-tsaytshriftn` changes. Pushing to GitHub doesn't deploy anything.
 
@@ -50,8 +49,11 @@ them to the container, and a deploy leaves them alone. `.htaccess` is copied by 
 `robots.txt` and `/static/` into the web root, where Apache serves them directly; skip it and those pages keep
 showing the previous deploy. Searches and results always come from the app.
 
-The beta password is `~/periodicals/web_password` (one line, chmod 600, any characters); after changing it, run the
-`docker compose up -d --force-recreate` line.
+The site is open. To put it behind a password again (for a private test instance, say): write the password to
+`~/periodicals/web_password` (one line, chmod 600, any characters), add `HOLDINGS_WEB_PASSWORD_FILE:
+/run/secrets/web_password` to the environment and a `web_password` secret to `compose.yaml`, and run the
+`docker compose up -d --force-recreate` line. The app then asks for user `beta` (or `HOLDINGS_WEB_USER`) and that
+password; the static pages need a password set in Apache as well.
 
 Fallback if Apache's proxy module is off: add the `location /` block from
 `deploy/nginx-tsaytshriftn.yiddish.nu.conf` in DirectAdmin → Admin → Custom HTTPD Configurations → tsaytshriftn.yiddish.nu (nginx).
