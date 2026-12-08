@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="12" fill="#1f3a5f"/>
+  <rect x="3.5" y="3.5" width="57" height="57" rx="9" fill="none" stroke="#9aa0a8" stroke-width="2"/>
+  <text x="32" y="51" text-anchor="middle" font-family="'Frank Ruhl Libre', 'Times New Roman', 'David', serif" font-weight="700" font-size="56" fill="#fbf8f1">צ</text>
+</svg>

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="{% block robots %}index, follow{% endblock %}">
+  <title>{% block title %}דאָס צײַטשריפֿט זוכעניש · Jewish Periodicals Finder{% endblock %}</title>
+  <link rel="stylesheet" href="/static/fonts/fonts.css">
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/style.css?v={{ asset_v('style.css') }}">
+  {% block head %}{% endblock %}
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/"><span class="yi" lang="yi" dir="rtl">דאָס צײַטשריפֿט זוכעניש</span>
+    <span class="en">A Jewish Periodicals Finder<span class="beta">beta</span></span></a>
+  {% set path = request.url.path if request is defined else "" %}
+  <nav>{% for href, label in [("/", "Search"), ("/guide", "Preparing a list"), ("/sources", "Libraries & sources"), ("/about", "About")] %}
+    {%- set on = path == href or (href == "/" and (path.startswith("/jobs") or path in ("/index.html", "/index.php"))) %}
+    <a href="{{ href }}"{% if on %} class="on" aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}</nav>
+</div></header>
+<main class="wrap">{% block body %}{% endblock %}</main>
+<hr class="ornament">
+<footer>Beta · results come from live catalog searches and may be incomplete<br>
+  Built as part of the <a href="https://www.jtsa.edu/hidden-page/judaica-librarianship-certification/" target="_blank" rel="noopener">JTS/AJL Certificate in Judaica and Hebraica Librarianship</a> program, during an internship at Brandeis University Library with Rachel Greenblatt.</footer>
+</body>
+</html>

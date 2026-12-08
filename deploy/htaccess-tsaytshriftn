@@ -1,0 +1,33 @@
+# ~/domains/tsaytshriftn.yiddish.nu/public_html/.htaccess
+# The four public pages, robots.txt and /static/ are served from site/ (written at each deploy by
+# holdings_search.web.build_static), so they load fast and stay up while the app is busy or restarting.
+# Everything else (searches, results) goes to the app container on 127.0.0.1:8000
+# (Apache mod_proxy behind DirectAdmin's nginx).
+AddType font/woff2 .woff2
+RewriteEngine On
+RewriteRule ^\.well-known/ - [L]
+
+# TEST GATE: until the site opens, only requests with the header "X-Static-Test: 1" get the
+# static files, everyone else goes to the (password-protected) app. Delete these two lines to open.
+RewriteCond %{HTTP:X-Static-Test} !=1
+RewriteRule ^ - [S=6]
+
+RewriteRule ^(index\.html|index\.php)?$ site/index.html [L]
+RewriteRule ^(about|guide|sources)/?$ site/$1.html [L]
+RewriteRule ^robots\.txt$ site/robots.txt [L]
+RewriteRule ^favicon\.ico$ site/static/favicon.svg [L]
+RewriteCond %{DOCUMENT_ROOT}/site/static/$1 -f
+RewriteRule ^static/(.+)$ site/static/$1 [L]
+RewriteRule ^site/ - [L]
+
+RewriteRule ^(.*)$ http://127.0.0.1:8000/$1 [P,L]
+
+<IfModule mod_headers.c>
+  # pages: revalidate after 5 minutes (a deploy shows up quickly); assets: a week (style.css is versioned ?v=)
+  <FilesMatch "\.html$">
+    Header set Cache-Control "public, max-age=300"
+  </FilesMatch>
+  <FilesMatch "\.(css|woff2|svg|csv|txt)$">
+    Header set Cache-Control "public, max-age=604800"
+  </FilesMatch>
+</IfModule>

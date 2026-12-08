@@ -1,0 +1,47 @@
+# secrets: API keys, one per file
+.*-key
+.*-api-key
+.audit-key
+.env
+
+# environment / caches
+venv/
+__pycache__/
+.pytest_cache/
+cache/
+.DS_Store
+
+# library data (kept out of history for now; remove these lines to version it)
+uploads/
+outputs/
+
+# LibGuide scans (large PDFs; the manifest is versioned)
+libguide/scans/*.pdf
+.~lock.*#
+web.env
+web_password
+nli_key
+
+# private working notes
+notes-cjh.md
+data/full_run/refresh-*.since
+europeana_key
+
+# CJH catalog export (data from CJH; deployed, not versioned)
+holdings_search/cjh_records.json
+
+# personal paperwork (tax forms, invoices)
+admin/
+
+# Title lists built from other institutions' data (scripts/build_*.py): used by the tool,
+# not redistributed here
+holdings_search/hebrewbooks_periodicals.json
+holdings_search/union_list.json
+holdings_search/jpress_titles.json
+holdings_search/iyp_titles.json
+holdings_search/niborski_titles.json
+holdings_search/loc_newspapers.json
+data/
+
+# a link to a cache folder kept elsewhere
+cache

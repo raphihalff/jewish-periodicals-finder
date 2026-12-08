@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?><searchRetrieveResponse xmlns="http://www.loc.gov/zing/srw/">
+  <version>1.2</version>
+  <numberOfRecords>1</numberOfRecords>
+  <records>
+    <record>
+      <recordSchema>marcxml</recordSchema>
+      <recordPacking>xml</recordPacking>
+      <recordData>
+        <record xmlns="http://www.loc.gov/MARC21/slim">
+          <leader>02115nas  2200349   4500</leader>
+          <controlfield tag="001">9911097140101921</controlfield>
+          <controlfield tag="005">20220219124117.0</controlfield>
+          <controlfield tag="008">060821d193719uunyumu p       0   h0yid^^</controlfield>
+          <datafield ind1=" " ind2=" " tag="035">
+            <subfield code="a">(OCoLC)19068449</subfield>
+          </datafield>
+          <datafield ind1=" " ind2=" " tag="040">
+            <subfield code="a">NN</subfield>
+            <subfield code="c">NN</subfield>
+            <subfield code="d">MWalB</subfield>
+          </datafield>
+          <datafield ind1=" " ind2="4" tag="050">
+            <subfield code="a">PZ90.Y5</subfield>
+            <subfield code="b">Y86</subfield>
+          </datafield>
+          <datafield ind1=" " ind2=" " tag="066">
+            <subfield code="c">(2</subfield>
+          </datafield>
+          <datafield ind1=" " ind2=" " tag="090">
+            <subfield code="a">PZ90.Y5</subfield>
+            <subfield code="b">Y86</subfield>
+          </datafield>
+          <datafield ind1="1" ind2=" " tag="130">
+            <subfield code="a">Yungṿarg (New York, N.Y.)</subfield>
+          </datafield>
+          <datafield ind1="1" ind2="0" tag="245">
+            <subfield code="6">880-01</subfield>
+            <subfield code="a">Yungṿarg /</subfield>
+            <subfield code="c">aroysgegeben fun di shuln fun dem Yidishn fraṭernaln folḳs-ordn.</subfield>
+          </datafield>
+          <datafield ind1="1" ind2="0" tag="880">
+            <subfield code="6">245-01/(2/r</subfield>
+            <subfield code="a">יונגווארג /</subfield>
+            <subfield code="c">ארויסגעגעבן פון די שולן פון דעם יידישן פראטערנאלן פאלקס-ארדן.</subfield>
+          </datafield>
+          <datafield ind1=" " ind2=" " tag="260">
+            <subfield code="6">880-02</subfield>
+            <subfield code="a">New York :</subfield>
+            <subfield code="b">Aroysgegebn fun di Ordn shuln,</subfield>
+            <subfield code="c">1937-</subfield>
+          </datafield>
+          <datafield ind1=" " ind2=" " tag="880">
+            <subfield code="6">260-02/(2/r</subfield>
+            <subfield code="a">New York :</subfield>
+            <subfield code="b">ארויסגעגעבן פון די ארדן שולן,</subfield>
+            <subfield code="c">1937־</subfield>
+          </datafield>
+          <datafield ind1=" " ind2=" " tag="300">
+            <subfield code="a">v.  :</subfield>
+            <subfield code="b">ill., music, ports. ;</subfield>
+            <subfield code="c">28-29 cm.</subfield>
+          </datafield>
+          <datafield ind1=" " ind2=" " tag="310">
+            <subfield code="a">Monthly (Oct.-May)</subfield>
+          </datafield>
+          <datafield ind1="0" ind2=" " tag="362">
+            <subfield code="a">Vol. 1 no. 1 (May 1937)-</subfield>
+          </datafield>
+          <datafield ind1=" " ind2=" " tag="500">
+            <subfield code="a">Title on verso of t.p.: Yungvarg: a Yiddish magazine for children.</subfield>
+          </datafield>
+          <datafield ind1=" " ind2=" " tag="500">
+            <subfield code="a">Editor: Iṭshe Goldberg.</subfield>
+          </datafield>
+          <datafield ind1=" " ind2=" " tag="500">
+            <subfield code="a">Vol. 10 no. [3] (April 1947) mistakenly called vol. 10 no. 4.</subfield>
+          </datafield>
+          <datafield ind1=" " ind2="0" tag="650">
+            <subfield code="a">Children's literature, Yiddish</subfield>
+            <subfield code="v">Periodicals.</subfield>
+          </datafield>
+          <datafield ind1=" " ind2="0" tag="650">
+            <subfield code="a">Jewish children</subfield>
+            <subfield code="v">Periodicals.</subfield>
+          </datafield>
+          <datafield ind1="1" ind2=" " tag="700">
+            <subfield code="a">Goldberg, Iṭshe.</subfield>
+          </datafield>
+          <datafield ind1="2" ind2=" " tag="710">
+            <subfield code="a">International Workers Order.</subfield>
+            <subfield code="b">Jewish Schools.</subfield>
+          </datafield>
+          <datafield ind1="2" ind2=" " tag="710">
+            <subfield code="a">International Workers Order.</subfield>
+            <subfield code="b">Jewish Section.</subfield>
+            <subfield code="b">National School Committee.</subfield>
+          </datafield>
+          <datafield ind1="2" ind2=" " tag="710">
+            <subfield code="a">Jewish Peoples Fraternal Order of the I.W.O. (U.S.).</subfield>
+            <subfield code="b">National School Committee.</subfield>
+          </datafield>
+          <datafield ind1="0" ind2=" " tag="852">
+            <subfield code="a">Brandeis University Libraries</subfield>
+            <subfield code="h">PZ90.Y5</subfield>
+            <subfield code="i">Y86</subfield>
+          </datafield>
+          <datafield ind1=" " ind2=" " tag="950">
+            <subfield code="l">MABX</subfield>
+          </datafield>
+          <datafield ind1=" " ind2=" " tag="AVA">
+            <subfield code="0">9911097140101921</subfield>
+            <subfield code="8">22222772850001921</subfield>
+            <subfield code="a">01BRAND_INST</subfield>
+            <subfield code="b">MAIN</subfield>
+            <subfield code="c">CATSS Office (Use "Request" for Pickup at Main Library)</subfield>
+            <subfield code="d">PZ90.Y5 Y86</subfield>
+            <subfield code="e">available</subfield>
+            <subfield code="f">82</subfield>
+            <subfield code="g">0</subfield>
+            <subfield code="j">JOFF</subfield>
+            <subfield code="k">0</subfield>
+            <subfield code="p">1</subfield>
+            <subfield code="q">Main Library</subfield>
+            <subfield code="t">v.1:no.1-12(1937-1938);v.2:no.1-10(1938-1939);v.3:no.1-7(1940);v.4:no.1-7(1941);v.5:no.1,3-7(1942)v.6:no.1-2(1943);v.7:no.1-4(1944);v.8:no.1-2,5-7(1945);v.9:no.1-5,7(1946);v.10:no.1-5(1947);v.11:no.1-7(1948);v.12:no.1-8(1949);v.13:no.1-3(1950)</subfield>
+          </datafield>
+        </record>
+      </recordData>
+      <recordIdentifier>9911097140101921</recordIdentifier>
+      <recordPosition>1</recordPosition>
+    </record>
+  </records>
+  <extraResponseData xmlns:xb="http://www.exlibris.com/repository/search/xmlbeans/">
+    <xb:exact>true</xb:exact>
+    <xb:responseDate>2026-10-05T13:53:03-0400</xb:responseDate>
+  </extraResponseData>
+</searchRetrieveResponse>

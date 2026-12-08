@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Libraries & sources · Jewish Periodicals Finder{% endblock %}
+{% block body %}
+<h1>Libraries and sources</h1>
+<p class="lede">Each search queries these library catalogs live, plus the digital collections below. Which libraries are searched depends on the place and radius you choose; Israeli libraries are searched when “Israeli libraries” is ticked.</p>
+<h2>Libraries</h2>
+<div class="scroll"><table>
+  <thead><tr><th>Library</th><th>How searched</th></tr></thead>
+  <tbody>{% for name, how, home in libraries %}<tr><td>{% if home %}<a href="{{ home }}" target="_blank" rel="noopener">{{ name }}</a>{% else %}{{ name }}{% endif %}</td><td class="muted">{{ how | replace("AlmaPrimoSRU","Alma SRU") | replace("AlmaSRU","Alma SRU") | replace("Z3950","Z39.50") | replace("PrimoClassic","Primo") | replace("NYPL","Discovery API") | replace("ULI","Alma SRU (union catalog: which Israeli libraries hold it)") }}</td></tr>{% endfor %}</tbody>
+</table></div>
+<p class="hint">The Center for Jewish History search covers YIVO, the Leo Baeck Institute, the American Jewish Historical Society, the American Sephardi Federation and Yeshiva University Museum.</p>
+<h2>Digital collections</h2>
+<ul class="srcs">{% for name, home, note in digital %}<li>{% if home %}<a href="{{ home }}" target="_blank" rel="noopener">{{ name }}</a>{% else %}{{ name }}{% endif %}{% if note %}<br><span class="muted">{{ note }}</span>{% endif %}</li>{% endfor %}</ul>
+<p class="hint">Some sources are matched against a published title list rather than searched live, because their sites block automated searches. Those lists are refreshed by hand from time to time, so very recent additions may be missing.</p>
+<p class="hint"><b>Temporarily offline:</b> the Jewish Historical Institute's Central Jewish Library (cbj.jhi.pl) is moving to a new repository. Links to it are still shown, marked “temporarily offline”; its scans can meanwhile be read in the Institute's reading room in Warsaw.</p>
+<h2>Not searched directly (yet)</h2>
+<ul>
+  <li><b>WorldCat</b> — not searched. Many libraries listed here (Brandeis among them) are not fully represented in WorldCat, which is one reason this tool exists.</li>
+  <li><b>Index to Yiddish Periodicals — article records.</b> The index's periodical list and its links to scans are used (above), but its article-by-article records are in NLI's catalog, which blocks automated searches. To find articles, <a href="https://yiddish-periodicals.co.il" target="_blank" rel="noopener">search the index</a> yourself.</li>
+  <li><b>Libraria</b> (Ukrainian historical periodicals) and other national digital libraries with no public search interface — reached only through the Index to Yiddish Periodicals' links or Europeana.</li>
+</ul>
+{% endblock %}

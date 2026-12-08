@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}About · Jewish Periodicals Finder{% endblock %}
+{% block body %}
+<h1>About the Finder</h1>
+<p class="lede">The Jewish Periodicals Finder grew out of a 2026 shelf check of Brandeis University Library's Yiddish, Hebrew and other Jewish periodicals, done as part of the
+  <a href="https://www.jtsa.edu/hidden-page/judaica-librarianship-certification/" target="_blank" rel="noopener">JTS/AJL Certificate in Judaica and Hebraica Librarianship</a>
+  program during an internship with Rachel Greenblatt. Answering “who else has this, and is it online?” by hand for 289 titles proved slow and unreliable, so we built a program to do it, and then opened it to any title or list.</p>
+
+<div class="panel">
+  <h2 style="margin-top:0">What gap it fills</h2>
+  <p>No single service answers <b>“which libraries near me hold this Yiddish or Hebrew periodical, and where can I read it online?”</b></p>
+  <ul>
+    <li><b>WorldCat</b> shows only libraries that contribute to it. Brandeis and others are missing, and one periodical is often split across several records (romanized, Hebrew-script, microfilm).</li>
+    <li><b>Library catalogs</b> must be searched one by one, and each spells titles its own way (<i>Di Tsukunft</i>, <i>Tsuḳunfṭ</i>, צוקונפט). Some index only one script.</li>
+    <li><b>Digital copies</b> are scattered across the National Library of Israel and its Historical Jewish Press, HathiTrust, the Internet Archive, Otzar HaHochma, HebrewBooks, European national libraries and more. The catalogs that hold the print rarely link to them.</li>
+  </ul>
+  <h3>What it does more efficiently</h3>
+  <ul>
+    <li><b>One search, every source:</b> 20 library catalogs and the main digital collections at once, each queried directly, including libraries that are not in WorldCat.</li>
+    <li><b>Both scripts:</b> romanized and Hebrew-script titles are searched and compared, along with variant titles.</li>
+    <li><b>A confidence level for every match,</b> with a link to the library's own record, so a match can be checked in one click. Matches that are only similar are marked “unconfirmed”.</li>
+    <li><b>Whole lists at once:</b> upload up to 300 titles to compare a collection with the region, for weeding, redundancy checks or acquisitions, and download the results as a spreadsheet.</li>
+  </ul>
+</div>
+
+<div class="panel">
+  <h2 style="margin-top:0">What is still weak</h2>
+  <p>Confirmed matches are reliable, but <b>a blank result is not proof that a library lacks a title.</b> Every results page lists which sources answered and which failed.</p>
+  <ul>
+    <li><b>Short and variant titles</b> often stay “unconfirmed” unless the place or a Hebrew-script title is given. Many periodicals share the same one-word title, and libraries romanize the same title in different ways.</li>
+    <li><b>Holdings:</b> volumes and years appear only where a library lists them, as free text. Harvard lists none, and many YIVO records give only a location. The ✓ marks for a wanted year or volume read those statements, and they can't see gaps hidden inside a range or a single missing issue.</li>
+    <li><b>Some sources are matched against saved title lists</b>, not searched live, because their sites block automated searches: the Historical Jewish Press, the Index to Yiddish Periodicals, HebrewBooks and the Sharing is Caring Archive. The Center for Jewish History is searched from its own catalog export. Each result says how current its data is, but additions after a list's date may be missing until it is refreshed.</li>
+    <li><b>Not searched directly:</b> WorldCat and the Index to Yiddish Periodicals' article records.</li>
+    <li><b>Partial coverage:</b>
+      <ul>
+        <li>Columbia and Cornell are searched by romanized title only; HebrewBooks by Hebrew-script title only.</li>
+        <li>Europeana records rarely give a place, so short titles found only there stay unconfirmed.</li>
+        <li>The Central Jewish Library in Warsaw is temporarily offline.</li>
+      </ul></li>
+    <li><b>Capacity:</b> the tool does not currently support concurrent user queries; searches are queued, and one must complete before the next begins.</li>
+  </ul>
+</div>
+
+<div class="panel">
+  <h2 style="margin-top:0">To do</h2>
+  <ol>
+    <li><b>Harvard holdings</b> through its Alma API (key requested).</li>
+    <li><b>Access agreements</b> with HebrewBooks and the National Library of Israel (Historical Jewish Press, Index to Yiddish Periodicals).</li>
+    <li><b>More Judaica libraries:</b> Hebrew Union College (catalogued in WorldCat only, so it needs a WorldCat key), Hebrew College and Yeshiva University.</li>
+    <li><b>Keep the Center for Jewish History current:</b> new catalog exports when CJH's catalog changes, and its move from Aleph to Alma within the year, which will change its record numbers and search interface.</li>
+    <li><b>Volume-level comparison:</b> read holdings statements into structured runs, so a librarian sees who fills a collection's gaps across many titles at once.</li>
+    <li><b>Better matching for variant titles:</b> uniform titles and cross-references between romanizations (ALA-LC, YIVO, Polish, German), so fewer correct holdings land as “unconfirmed”.</li>
+    <li><b>More libraries</b> that hold Jewish periodicals and are missing from WorldCat, chosen with suggestions from AJL members.</li>
+    <li><b>Testing with librarians:</b> a handful of people running their own lists would show what to fix first.</li>
+  </ol>
+  <p class="hint">See <a href="/sources">Libraries &amp; sources</a> for exactly what is searched and how.</p>
+</div>
+
+<div class="panel" id="privacy">
+  <h2 style="margin-top:0">Privacy</h2>
+  <ul>
+    <li><b>Your searches:</b> the titles you type and the lists you upload are stored on this server with their results, so you can come back to a results page and download it. They are <b>deleted after 90 days</b>, and each results page gives the date. They are not shared or used for anything else.</li>
+    <li><b>What libraries see:</b> to search, the tool sends the titles (with place and years, if given) from this server to the catalogs and collections you chose. It does not send who asked.</li>
+    <li><b>Logs:</b> the server logs page requests with IP addresses, for security and troubleshooting. The web server's logs are deleted after about a week. The tool's own log is limited in size and cleared at every update. To keep one visitor from filling the queue, the tool also counts searches per IP address, in memory only: at most 2 lists at a time and 30 single-title searches an hour.</li>
+    <li><b>No tracking:</b> no cookies, analytics or advertising, and nothing is loaded from other sites. Your browser alone remembers whether you last chose Basic or Advanced.</li>
+  </ul>
+</div>
+
+<div class="panel">
+  <h2 style="margin-top:0">Contact</h2>
+  <p>Suggestions, problem reports and offers to test are welcome: <a href="mailto:raphi@yiddish.nu">raphi@yiddish.nu</a></p>
+</div>
+{% endblock %}

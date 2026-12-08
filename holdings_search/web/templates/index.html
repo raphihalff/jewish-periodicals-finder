@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>Find Yiddish, Hebrew and Jewish periodicals</h1>
+<p class="lede">Search library catalogs from Boston to Washington (and Israel) plus the major digital collections at once —
+including libraries such as Brandeis that are not in WorldCat. Search one title or upload a list.</p>
+
+<form action="/search" method="post" enctype="multipart/form-data" id="search-form" class="basic">
+  <div class="viewtoggle" role="group" aria-label="Form view">
+    <button type="button" data-view="basic" aria-pressed="true">Basic</button><button type="button" data-view="advanced" aria-pressed="false">Advanced</button>
+  </div>
+  <div class="modes adv">
+    <label class="mode"><input type="radio" name="mode" value="researcher" checked>
+      <b>I'm planning research visits</b><span>Which libraries near me hold these titles, what they have, and what I can read online instead.</span></label>
+    <label class="mode"><input type="radio" name="mode" value="librarian">
+      <b>I'm comparing a collection</b><span>For each title: who else in the region holds it and whether it is digitized — for weeding, redundancy and acquisitions.</span></label>
+  </div>
+
+  <div class="panel">
+    <h2 style="margin-top:0">One title</h2>
+    <div class="grid">
+      <div><label for="title">Title <span class="hint">romanized, e.g. Getseltn</span></label><input type="text" id="title" name="title"></div>
+      <div><label for="title_original">Title in Hebrew script <span class="rec">helps most</span> <span class="hint">e.g. געצעלטן</span></label><input type="text" id="title_original" name="title_original" dir="rtl"></div>
+      <div><label for="place">Place <span class="rec">helps most</span> <span class="hint">city of publication, in any language or script</span></label><input type="text" id="place" name="place" placeholder="New York"></div>
+      <p class="hint nudge" id="nudge" hidden></p>
+      <div class="adv"><label for="oclc">OCLC number <span class="hint">if you have it</span></label><input type="text" id="oclc" name="oclc"></div>
+      <div><label for="dates">Years <span class="hint">helps less than place — a year it appeared, or its run (1892-1922)</span></label><input type="text" id="dates" name="dates" placeholder="1945-1948"></div>
+      <div class="adv"><label for="issn">ISSN <span class="hint">optional</span></label><input type="text" id="issn" name="issn"></div>
+      <div class="adv"><label for="other_titles">Other titles <span class="hint">variant titles, separated by |</span></label><input type="text" id="other_titles" name="other_titles" placeholder="Yugnt | Youth"></div>
+      <div class="want-row adv"><span class="want-q">Looking for a particular issue?</span>
+        <label for="want_year">Year <input type="text" id="want_year" name="want_year" maxlength="10" placeholder="1918 or תרע״ח"></label>
+        <label for="want_vol">Volume <input type="text" id="want_vol" name="want_vol" inputmode="numeric" maxlength="4" placeholder="23"></label>
+        <span class="hint">give both if you can: libraries list holdings by year or by volume, and the tool doesn't convert one into the other. Marks the libraries whose holdings include it; the search itself is unchanged.</span></div>
+    </div>
+    <details class="helps">
+      <summary><span class="info" aria-hidden="true">i</span> Tips and Tricks!</summary>
+      <ol>
+        <li><b>An OCLC number or ISSN</b>, if you have one: a match on it is confirmed outright.</li>
+        <li><b>The place of publication.</b> Many periodicals share a name (there are several <i>Tsukunft</i>s and <i>Bet Yaʻaḳov</i>s); a matching city confirms the right one, and a different city rules a record out.</li>
+        <li><b>The title in Hebrew script.</b> The National Library of Israel, Otzar HaHochma, the Historical Jewish Press, the Index to Yiddish Periodicals and Europeana catalog in Hebrew script only, so without it they find little.</li>
+        <li><b>Years</b> help less: many catalogs don't list which years they hold, so a year can confirm a match only where they do. Give the run (1892-1922) to rule out later or earlier periodicals of the same name.</li>
+        <li><b>Looking for a particular issue?</b> Give both its year and its volume if you know them: some libraries list their holdings by year, others by volume, and the tool doesn't convert one into the other. The search itself is unchanged, but libraries whose listed holdings include it are marked ✓. “Not listed” means only that the library's holdings statement doesn't mention it; libraries that list no holdings get no mark at all.</li>
+      </ol>
+    </details>
+    <p class="hint basic-only">More options — OCLC number, ISSN, other titles, a particular issue, distance, your library, which sources — under <b>Advanced</b>.</p>
+    <p class="or">— or —</p>
+    <h2 style="margin-top:0">A list</h2>
+    <label for="upload">CSV or Excel file <span class="hint">up to {{ max_rows }} titles · columns like Title, Hebrew title, Place, Dates, OCLC — <a href="/guide">how to prepare it</a></span></label>
+    <input type="file" id="upload" name="upload" accept=".csv,.tsv,.txt,.xlsx">
+  </div>
+
+  <div class="panel">
+    <h2 style="margin-top:0">Where</h2>
+    <div class="grid">
+      <div><label for="center">Near</label><select id="center" name="center">
+        {% if zip_ok %}<option value="zip">US ZIP code…</option>{% endif %}
+        {% for key, c in centers.items() %}<option value="{{ key }}"{% if key == 'boston' %} selected{% endif %}>{{ c[0] }}</option>{% endfor %}</select>
+        <input type="text" id="zip_code" name="zip_code" inputmode="numeric" pattern="\d{5}" maxlength="5" placeholder="ZIP code, e.g. 02453" style="display:none;margin-top:6px"></div>
+      <div class="adv"><label for="radius">Within <span class="hint" id="radius-out">250 miles</span></label>
+        <input type="range" id="radius" name="radius" min="25" max="500" step="25" value="250" style="width:100%"
+               oninput="document.getElementById('radius-out').textContent=this.value+' miles'"></div>
+      <div class="adv"><label for="my_library">My library <span class="hint">optional: marks what it holds and what only it has</span></label><select id="my_library" name="my_library">
+        <option value="">— no comparison —</option>
+        {% for id, short, full in libraries %}<option value="{{ id }}"{% if id == 'brandeis' %} {% endif %}>{{ full }}</option>{% endfor %}</select></div>
+    </div>
+    <div class="row adv" style="margin-top:12px">
+      <label class="check"><input type="checkbox" name="include_digital" value="1" checked> Digital collections (NLI, HathiTrust, HebrewBooks, Otzar HaHochma, Internet Archive…)</label>
+      <label class="check"><input type="checkbox" name="include_israel" value="1"> Israeli libraries <span class="hint">(National Library, Hebrew University, Tel Aviv, Bar-Ilan, Haifa, Ben-Gurion and some fifty more through the Israel Union List)</span></label>
+    </div>
+    <details class="adv" style="margin-top:12px"><summary>Or pick libraries yourself</summary>
+      <div class="libpick">{% for id, short, full in libraries %}
+        <label class="check"><input type="checkbox" name="libs" value="{{ id }}"> {% set bd = BADGES.get(id) %}{% if bd %}<span class="badge" style="background:{{ bd[1] }};color:{{ bd[2] }}">{{ bd[0] }}</span> {% endif %}{{ full }}</label>{% endfor %}</div>
+      <p class="hint">If you tick any, only those are searched (the radius is ignored).</p>
+    </details>
+  </div>
+  <button type="submit">Search</button>
+  <script>
+    (function () {
+      // "Did you mean" / "Edit this search" links come back here with the fields in the URL
+      const u = new URLSearchParams(location.search);
+      ["title", "title_original", "place", "dates", "oclc", "issn", "other_titles", "want_year", "want_vol"].forEach(k => {
+        const el = document.getElementById(k);
+        if (el && u.get(k)) el.value = u.get(k);
+      });
+    })();
+    (function () {
+      // remind about the two fields that confirm matches when a title is typed without them
+      const t = document.getElementById("title"), h = document.getElementById("title_original"),
+            pl = document.getElementById("place"), n = document.getElementById("nudge");
+      const nudge = () => {
+        const missing = [];
+        if (!pl.value.trim()) missing.push("the place");
+        if (!h.value.trim()) missing.push("the Hebrew-script title");
+        const on = (t.value.trim() || h.value.trim()) && missing.length;
+        n.hidden = !on;
+        if (on) n.textContent = "Tip: add " + missing.join(" and ") + " — it is what most often turns an unconfirmed match into a confirmed one.";
+      };
+      [t, h, pl].forEach(e => e.addEventListener("input", nudge));
+      nudge();
+    })();
+    (function () {
+      // Basic / Advanced: advanced fields are hidden (and keep their defaults) in Basic
+      const form = document.getElementById("search-form"), btns = form.querySelectorAll(".viewtoggle button");
+      const set = (v, remember) => {
+        form.classList.toggle("basic", v !== "advanced");
+        btns.forEach(b => b.setAttribute("aria-pressed", String(b.dataset.view === v)));
+        if (remember) { try { localStorage.setItem("formView", v); } catch (e) {} }
+      };
+      btns.forEach(b => b.addEventListener("click", () => set(b.dataset.view, true)));   // only a click is remembered
+      let v = "basic";
+      try { v = localStorage.getItem("formView") || "basic"; } catch (e) {}
+      // an advanced field already filled (e.g. "Edit this search") opens Advanced
+      if (["oclc", "issn", "other_titles", "want_year", "want_vol"].some(k => (document.getElementById(k) || {}).value)) v = "advanced";
+      set(v);
+    })();
+    (function () {
+      const sel = document.getElementById("center"), zip = document.getElementById("zip_code");
+      const sync = () => { const on = sel.value === "zip"; zip.style.display = on ? "" : "none"; zip.required = on; if (on) zip.focus(); };
+      sel.addEventListener("change", sync); sync();
+    })();
+  </script>
+  <span class="hint" style="margin-left:10px">One title takes about 20–40 seconds; lists run in the background.</span>
+</form>
+{% endblock %}

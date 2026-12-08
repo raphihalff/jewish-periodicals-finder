@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Preparing a list · Jewish Periodicals Finder{% endblock %}
+{% block body %}
+<h1>Preparing a list to upload</h1>
+<p class="lede">Upload a CSV or Excel file with one title per row (up to {{ max_rows }} titles). Only a title is required,
+but each extra column makes matching more reliable. Column names are matched loosely — “Title”, “Hebrew title”, “Place”, “Dates”, “OCLC” all work.
+<a href="/static/example.csv">Download an example file</a>.</p>
+
+<div class="scroll"><table>
+  <thead><tr><th>Column</th><th>Why it helps</th><th>Example</th></tr></thead>
+  <tbody>
+    <tr><td><b>Title</b> (romanized)</td><td>How most US catalogs index Hebrew and Yiddish titles (ALA-LC romanization). Diacritics optional.</td><td>Getselṭn · Getseltn</td></tr>
+    <tr><td><b>Hebrew title</b> (original script)</td><td><b>Strongly recommended.</b> The National Library of Israel, Otzar HaHochma and many Israeli catalogs search only in Hebrew script.</td><td dir="rtl">געצעלטן</td></tr>
+    <tr><td><b>OCLC</b> number</td><td>The single most reliable way to match the same title across libraries. Use it whenever you have it.</td><td>10620407</td></tr>
+    <tr><td><b>ISSN</b> / <b>LCCN</b></td><td>Exact identifiers; HathiTrust looks up by these and OCLC.</td><td>0027-2892 · a 50008017</td></tr>
+    <tr><td><b>Place</b> of publication</td><td>Separates same-name periodicals (there are several <i>Kadimah</i>s and two <i>Bet Yaʻaḳov</i>s).</td><td>New York · Nyu-Yorḳ</td></tr>
+    <tr><td><b>Other titles</b></td><td>Periodicals change titles, and catalogs choose different ones as the main title (Brandeis's <i>Yugenṭ zshurnal</i> is <i>Yugnṭ</i> at YIVO and NLI). Up to two are searched; separate them with |.</td><td>Yugnt | Youth</td></tr>
+    <tr><td><b>Dates</b> (first–last year)</td><td>Rules out later or earlier publications with the same name. In the one-title search form, a single year (1930) means “a year it appeared”; a range (1892-1922) or an open start (1892-) gives the run. Hebrew years work too, in letters or numbers.</td><td>1945-1948 · תרפ״ד-תרצ״ב · 5684</td></tr>
+    <tr><td><b>Holdings</b> (what your library has)</td><td>Shows, for every other library and scan, the years and volumes it has that you lack (<span class="fills">+ 1892–1919</span>). Without this column, your library's own catalog holdings are used when you pick your library.</td><td>v.25-40; 1920-1935</td></tr>
+  </tbody>
+</table></div>
+
+<h2>Tips</h2>
+<ul>
+  <li><b>Both scripts beat either one.</b> If your list has a single title column with both (e.g. a catalog export “Getseltn = געצעלטן”), that works too — it is split automatically.</li>
+  <li><b>Use the main title only</b>; subtitles and “[microform]” are ignored anyway.</li>
+  <li><b>Leading articles</b> (<i>ha-, di, der, dos, the</i>) are handled — no need to remove them.</li>
+  <li><b>A blank result is not proof of absence.</b> Catalogs romanize differently and some do not expose holdings. Check “possible” matches by hand.</li>
+  <li><b>Harvard</b> shows as a catalog record without holdings detail; check Harvard's catalog for volumes.</li>
+  <li><b>HebrewBooks.org</b> is matched by Hebrew-script title only, so give the Hebrew-script title to find its copies. WorldCat is not searched — see <a href="/sources">Libraries &amp; sources</a>.</li>
+</ul>
+
+<h2>What the results mean</h2>
+<ul>
+  <li><span class="chip">Library 12</span> a confident match (same identifier, or matching title plus place or years); the number is miles from the place you chose (a city, or a US ZIP code). Under the chips, each library's holdings (volumes, issues, years) are shown where its catalog lists them.</li>
+  <li>In the <b>my library</b> column: <span class="chip">Y</span> held · <span class="chip maybe">?</span> unconfirmed match · <span class="chip online">online</span> electronic access only (e.g. a licensed e-copy) · — nothing found.</li>
+  <li><span class="chip maybe">Library? 12</span> an unconfirmed match — a similar title; click it to open the record and compare.</li>
+  <li><span class="status s-Open">Open online</span> free to read · <span class="status s-Subscription">Subscription</span> needs a library login ·
+      <span class="status s-Search-only">Search-only scan</span> scanned, readable only for full-text search (copyright) ·
+      <span class="status s-Unconfirmed">Unconfirmed match</span> only a similar title was found online — open the link to confirm.</li>
+  <li><span class="fills">+ 1892–1919; v.1–24</span> what a library or scan has that you don't, compared with your holdings (the list's holdings column, or your library's catalog) · <span class="fills none">nothing you lack</span> it lists nothing beyond yours. Holdings are read as each catalog writes them, and a range can hide missing issues, so check the record before relying on it.</li>
+  <li><b>Hebrew years</b> in catalogs (תשל״ז, Kislev 737, 5737) are read as the Gregorian years they fall in (1976/77).</li>
+</ul>
+{% endblock %}

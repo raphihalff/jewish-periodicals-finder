@@ -1,0 +1,209 @@
+{% extends "base.html" %}
+{% block robots %}noindex, nofollow{% endblock %}
+{% block title %}{{ job.params.label or "Search" }} · Jewish Periodicals Finder{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+{% endblock %}
+{% block body %}
+<h1>{{ job.params.label or "Search" }}</h1>
+{% for w in job.params.warnings %}<div class="notice">{{ w }}</div>{% endfor %}
+
+{% if job.status != "done" %}
+<div class="panel" id="progress-panel">
+  <p id="progress-text">{% if job.status == "queued" %}Waiting for {{ job.queue_position }} earlier search(es)…{% else %}Searching {{ job.done }} of {{ job.total }} title(s)…{% endif %}</p>
+  <div class="progress"><div id="bar" style="width: {{ (100 * job.done / job.total) | round }}%"></div></div>
+  <p class="hint">This page updates by itself. You can leave and come back — the link stays valid.</p>
+</div>
+<script>
+  (function poll() {
+    fetch("/jobs/{{ job.id }}/status").then(r => r.json()).then(j => {
+      document.getElementById("bar").style.width = (100 * j.done / j.total) + "%";
+      document.getElementById("progress-text").textContent = j.status === "queued"
+        ? "Waiting for " + j.queue_position + " earlier search(es)…" : "Searching " + j.done + " of " + j.total + " title(s)…";
+      if (j.status === "done" || j.status === "failed") location.reload();
+      else if (j.done > {{ job.done }} && j.total > 1 && j.done % 10 === 0) location.reload();
+      else setTimeout(poll, 3000);
+    }).catch(() => setTimeout(poll, 5000));
+  })();
+</script>
+{% endif %}
+{% if job.status == "failed" %}<div class="notice">The search failed: {{ job.error }}</div>{% endif %}
+
+{% if view %}
+{% if view.stats.titles == 1 %}
+<div class="stats">
+  <div class="stat go" data-goto="libs"><em class="kind">Library match</em><b>{{ view.stats.n_libraries }}</b><span>librar{{ 'y holds' if view.stats.n_libraries == 1 else 'ies hold' }} it within {{ view.radius }} mi of {{ view.center.label }}</span></div>
+  {% if view.stats.nearest_miles is not none %}<div class="stat go" data-goto="libs"><em class="kind">Nearest</em><b>{{ view.stats.nearest_miles }} mi</b><span>to the nearest: {{ view.stats.nearest }}</span></div>{% endif %}
+  {% if view.want %}<div class="stat go" data-goto="libs"><em class="kind">Wanted: {{ view.want.label }}</em><b>{{ view.want.n_yes }}</b><span>librar{{ 'y lists' if view.want.n_yes == 1 else 'ies list' }} holdings that include it{% if view.want.n_online %} · also online at {{ view.want.n_online }}{% endif %}</span></div>{% endif %}
+  <div class="stat go" data-goto="titles"><em class="kind">Unconfirmed library match</em><b>{{ view.stats.n_maybe_libraries }}</b><span>more librar{{ 'y has' if view.stats.n_maybe_libraries == 1 else 'ies have' }} a similar record — click the grey chips to compare</span></div>
+  {% if view.digital_on %}<div class="stat go" data-goto="online"><em class="kind">Online match</em><b style="font-size:1.1rem">{{ view.stats.status }}</b><span>{{ {"Open online": "free to read online", "Subscription": "online with a library login", "Search-only scan": "scanned, but search-only (copyright)", "Unconfirmed match": "only a similar title found online — open the links to confirm", "None found": "no digital copy found"}[view.stats.status] }}</span></div>{% endif %}
+</div>
+{% else %}
+<div class="stats">
+  <div class="stat"><b>{{ view.stats.searched }}{% if view.stats.searched < view.stats.titles %}/{{ view.stats.titles }}{% endif %}</b><span>title(s) searched</span></div>
+  <div class="stat go" data-goto="libs"><b>{{ view.stats.held_somewhere }}</b><span>held by a library within {{ view.radius }} mi of {{ view.center.label }}</span></div>
+  {% if view.digital_on %}<div class="stat go" data-goto="online"><b>{{ view.stats.online }}</b><span>free to read online</span></div>
+  <div class="stat go" data-goto="online"><b>{{ view.stats.subscription }}</b><span>online with a library login (subscription)</span></div>
+  <div class="stat go" data-goto="online"><b>{{ view.stats.search_only }}</b><span>scanned but search-only (copyright) — e.g. HathiTrust</span></div>{% endif %}
+  {% if view.my_library %}<div class="stat go" data-goto="titles"><b>{{ view.stats.unique }}</b><span>held by no other nearby library</span></div>
+  <div class="stat go" data-goto="titles"><b>{{ view.stats.widely }}</b><span>held by 5+ others nearby</span></div>{% endif %}
+  {% if view.stats.compared %}<div class="stat go" data-goto="titles"><b>{{ view.stats.gaps_filled }}</b><span>of {{ view.stats.compared }} title(s) with your holdings: another library or scan has years or volumes you lack</span></div>{% endif %}
+</div>
+{% endif %}
+{% if view.nothing %}{% set nz = view.nothing %}
+<div class="panel nothing">
+  <h2 style="margin-top:0">Nothing found anywhere — check the spelling and add metadata?</h2>
+  {% if nz.suggestions %}<p class="dym"><b>Did you mean</b>
+    {% for sg in nz.suggestions %}{% set f = dict(nz.keep) %}{% if sg.script == "hebrew" %}{% set _ = f.update({"title_original": sg.title}) %}{% else %}{% set _ = f.update({"title": sg.title}) %}{% endif %}
+    <a class="btn secondary sugg" href="/?{{ f | urlencode }}"{% if sg.script == "hebrew" %} dir="rtl"{% endif %}>{{ sg.title }}</a>{% endfor %}?
+    <span class="hint">Opens the search form with that spelling, to check and search again.</span></p>{% endif %}
+  <p class="hint">Library catalogs look up the exact words of a title, so one wrong letter can find nothing at all.{% if nz.failed %}
+    Some sources also failed to answer: {{ nz.failed | join(", ") }}.{% endif %}</p>
+  <b>Search tips</b>
+  <ul class="tips">
+    <li><b>Check your romanization.</b> Libraries romanize differently: most US catalogs use ALA-LC (<i>Getseltn</i>, <i>Yidishe kultur</i>, <i>ha-Magid</i>), others use YIVO, Polish or German spellings. Try the ALA-LC form, or the spelling on the title page.</li>
+    <li><b>Add the title in Hebrew script.</b> Several sources search only that, and one correctly spelled form is enough.</li>
+    <li><b>Add metadata.</b> An OCLC number or ISSN finds a record even when its title is spelled differently; the place of publication and years help confirm the matches that come back.</li>
+    <li><b>Try a shorter title.</b> Leave out a subtitle or a leading article (<i>Di</i>, <i>Der</i>, <i>Dos</i>, <i>ha-</i>).</li>
+  </ul>
+  <p><a class="btn secondary" href="/?{{ nz.keep | urlencode }}">Edit this search</a></p>
+</div>
+{% endif %}
+{% set ss = view.source_status %}
+<details class="panel status-panel">
+  <summary class="{{ 'warn' if ss.n_failed_sources else 'ok' }}">
+    <span class="sicon" aria-hidden="true">{% if ss.n_failed_sources %}<svg viewBox="0 0 20 20" width="20" height="20"><circle cx="10" cy="10" r="10"/><rect x="8.9" y="4.5" width="2.2" height="7.5" rx="1.1" fill="#fff"/><circle cx="10" cy="14.6" r="1.35" fill="#fff"/></svg>{% else %}<svg viewBox="0 0 20 20" width="20" height="20"><circle cx="10" cy="10" r="10"/><path d="M5.6 10.4l3 3 5.9-6.3" fill="none" stroke="#fff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg>{% endif %}</span>
+    <span class="stext">{% if ss.n_failed_sources %}{{ ss.n_failed_sources }} of {{ ss.rows | length }} sources had problems <span class="sub">— results from them may be missing</span>{% else %}All {{ ss.rows | length }} sources answered{% endif %}</span>
+    <span class="schev" aria-hidden="true"></span></summary>
+  <div class="scroll" style="margin-top:10px"><table>
+    <thead><tr><th>Source</th><th>Answered</th><th>Failed</th><th>Confirmed matches</th><th>Data</th><th>Problem</th></tr></thead>
+    <tbody>{% for r in ss.rows %}<tr{% if r.failed %} class="bad"{% endif %}>
+      <td>{{ r.name }}</td><td>{{ r.ok }}</td><td>{{ r.failed or "" }}</td><td>{{ r.matches }}</td><td class="muted">{{ r.data }}</td>
+      <td>{% for why, n in r.reasons %}{{ why }}{% if view.stats.titles > 1 %} ({{ n }}×){% endif %}{% if not loop.last %}; {% endif %}{% endfor %}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  <p class="hint">Not searched: {{ ss.not_searched | join(", ") }} — see <a href="/sources">Libraries &amp; sources</a>.
+    A blank result from a source that failed means “unknown”, not “not held”.</p>
+</details>
+
+<p><a class="btn secondary" href="/jobs/{{ job.id }}/export.xlsx">Download Excel</a>
+   {% if view.edit %}<a class="btn secondary" href="/?{{ view.edit | urlencode }}">Edit this search</a>{% endif %}
+   <a class="btn secondary" href="/">New search</a></p>
+<p class="hint">This page and its results will be deleted on {{ expires }}. Download the Excel to keep them.</p>
+
+<div class="tabs" role="tablist">
+  <button data-tab="libs" class="{{ 'on' if view.mode == 'researcher' else '' }}">Visit planner (by library)</button>
+  <button data-tab="titles" class="{{ 'on' if view.mode == 'librarian' else '' }}">By title{% if view.my_library %} · compared with {{ view.my_name }}{% endif %}</button>
+  {% if view.digital_on %}<button data-tab="online">Online</button>{% endif %}
+</div>
+
+<section class="tab {{ 'on' if view.mode == 'researcher' else '' }}" id="tab-libs">
+  <div id="map"></div>
+  {% for b in view.libraries if b.n_titles or b.n_possible %}
+  <div class="panel lib">
+    <h3>{% set bd = BADGES.get(b.id) %}{% if bd %}<span class="badge" style="background:{{ bd[1] }};color:{{ bd[2] }}">{{ bd[0] }}</span> {% endif %}{{ b.full_name }} <span class="muted">{{ b.miles }} mi</span>
+      {% if b.homepage %}<a href="{{ b.homepage }}" target="_blank" rel="noopener">catalog ↗</a>{% endif %}
+      <span class="count">{{ b.n_titles }} title(s){% if b.n_possible %} · {{ b.n_possible }} unconfirmed{% endif %}</span></h3>
+    <ul>
+      {% for e in b.held %}<li>{% if e.want is true %}<span class="want yes">✓ {{ view.want.label }}</span> {% elif e.want is false %}<span class="want no">{{ view.want.label }} not listed</span> {% endif %}<b>{{ e.title }}</b>{% if e.call_number %} · <code>{{ e.call_number }}</code>{% endif %}
+        {% if e.location %}<span class="muted"> · {{ e.location }}</span>{% endif %}
+        {% if e.holdings %}<br><span class="muted">Holdings: {{ e.holdings }}</span>{% endif %}
+        {% if e.wild %}<span class="wildnote">* found by wildcard search</span>{% endif %}
+        {% if e.asof %}<span class="asof">{% if e.holdings %} · {% else %}<br>{% endif %}{{ e.asof }}</span>{% endif %}
+        {% if e.url %} <a href="{{ e.url }}" target="_blank" rel="noopener">record ↗</a>{% endif %}</li>{% endfor %}
+      {% for e in b.possible if e.n not in b.held | map(attribute='n') | list %}<li class="muted">Unconfirmed match: {{ e.title }} → their record “{{ e.found_title }}”
+        {% if e.call_number %}<code>{{ e.call_number }}</code>{% endif %}{% if e.url %} <a href="{{ e.url }}" target="_blank" rel="noopener">check ↗</a>{% endif %}</li>{% endfor %}
+    </ul>
+  </div>
+  {% else %}<p class="muted">No library in the area holds these titles (or none could be matched).</p>{% endfor %}
+</section>
+
+<section class="tab {{ 'on' if view.mode == 'librarian' else '' }}" id="tab-titles">
+  <div class="scroll"><table>
+    <thead><tr><th>#</th><th>Title</th>{% if view.my_library %}<th>{{ view.my_name }}</th>{% endif %}<th>Held by (miles)</th><th>Others nearby</th>{% if view.digital_on %}<th>Online</th>{% endif %}</tr></thead>
+    <tbody>{% for t in view.titles %}<tr>
+      <td>{{ t.n }}</td>
+      <td><b>{{ t.title }}</b>{% if t.title_original %}<span class="he">{{ t.title_original }}</span>{% endif %}
+        <span class="muted">{{ t.place }}{% if t.years %} {{ t.years }}{% endif %}</span>
+        {% if t.unique %}<br><span class="flag">only here in the region</span>{% endif %}
+        {% if t.mine_holdings %}<br><span class="mine-h" title="Compared with every other library's and scan's holdings">{{ "You have" if t.mine_holdings.from == "your list" else t.mine_holdings.from ~ " has" }}: {{ t.mine_holdings.text }}</span>{% endif %}</td>
+      {% if t.pending %}<td colspan="4" class="muted">searching…</td>{% else %}
+      {% if view.my_library %}<td>{% set mm = (t.held | selectattr(3, "equalto", view.my_library) | list | first) %}{% set L = t.links.get(view.my_library) %}{% if mm %}{% set mark = mm[1] %}{% set tip = ("Unconfirmed match — open to compare: " if mark == '?' else "") ~ (("“" ~ L.found ~ "”" ~ (" · " ~ L.call if L.call else "")) if L else mark) ~ ((" · " ~ t.asof.get(sid)) if t.asof and t.asof.get(sid) else "") ~ (" · * found by wildcard search: the catalog spells a title word differently" if t.wild and t.wild.get(sid) else "") %}{% if L and L.url %}<a class="chip {{ 'maybe' if mark == '?' else '' }}" href="{{ L.url }}" target="_blank" rel="noopener" title="{{ tip }}">{{ "?" if mark == '?' else mark }} ↗</a>{% else %}<span class="chip {{ 'maybe' if mark == '?' else '' }}" title="{{ tip }}">{{ "?" if mark == '?' else mark }}</span>{% endif %}{% elif t.mine_online %}{% if t.mine_online.url %}<a class="chip online" href="{{ t.mine_online.url }}" target="_blank" rel="noopener" title="Electronic access only: {{ t.mine_online.what }}">online ↗</a>{% else %}<span class="chip online" title="Electronic access only: {{ t.mine_online.what }}">online</span>{% endif %}{% else %}—{% endif %}</td>{% endif %}
+      <td>{% for name, mark, miles, sid in t.held if sid != view.my_library %}{% set L = t.links.get(sid) %}{% set tip = ("Unconfirmed match — open to compare: " if mark == '?' else "") ~ (("“" ~ L.found ~ "”" ~ (" · " ~ L.call if L.call else "")) if L else mark) ~ ((" · " ~ t.asof.get(sid)) if t.asof and t.asof.get(sid) else "") ~ (" · * found by wildcard search: the catalog spells a title word differently" if t.wild and t.wild.get(sid) else "") %}{% if L and L.url %}<a class="chip {{ 'maybe' if mark == '?' else '' }}" href="{{ L.url }}" target="_blank" rel="noopener" title="{{ tip }}">{% set bd = BADGES.get(sid) %}{% if bd %}<span class="badge" style="background:{{ bd[1] }};color:{{ bd[2] }}">{{ bd[0] }}</span>{% endif %}{{ name }}{% if mark == '?' %}?{% endif %}{% if t.wild.get(sid) %}*{% endif %} {{ miles }} ↗</a>{% else %}<span class="chip {{ 'maybe' if mark == '?' else '' }}" title="{{ tip }}">{% set bd = BADGES.get(sid) %}{% if bd %}<span class="badge" style="background:{{ bd[1] }};color:{{ bd[2] }}">{{ bd[0] }}</span>{% endif %}{{ name }}{% if mark == '?' %}?{% endif %} {{ miles }}</span>{% endif %}{% else %}<span class="muted">none found</span>{% endfor %}
+        {% set hl = [] %}{% for name, mark, miles, sid in t.held if t.holdings.get(sid) or t.asof.get(sid) or t.wild.get(sid) %}{% if mark != '?' or t.wild.get(sid) %}{% set _ = hl.append((name, t.holdings.get(sid, ""), t.asof.get(sid, ""), t.want.get(sid), t.wild.get(sid), (t.fills or {}).get(sid))) %}{% endif %}{% endfor %}
+        {% if hl %}<ul class="holds">{% for name, h, asof, w, wild, f in hl %}<li>{% if w is true %}<span class="want yes">✓ {{ view.want.label }}</span> {% elif w is false %}<span class="want no">{{ view.want.label }} not listed</span> {% endif %}<b>{{ name }}:</b> {% if f %}<span class="fills" title="What {{ name }} lists that you don't: {{ f }}">{{ f | truncate(70, true, " …") }}</span> {% elif f is not none %}<span class="fills none" title="Lists nothing you don't already have">nothing you lack</span> {% endif %}{{ h }}{% if asof %} <span class="asof">{% if h %}· {% endif %}{{ asof }}</span>{% endif %}{% if wild %} <span class="wildnote" title="Nothing matched the exact title here, so one title word was shortened (e.g. vokh*): the catalog spells it differently. Check the record.">* found by wildcard search</span>{% endif %}</li>{% endfor %}</ul>{% endif %}
+        {% if t.held | selectattr(1, "equalto", "?") | list %}<br><span class="hint">“?” = unconfirmed match (similar title): click to open the record and compare</span>{% endif %}</td>
+      <td>{{ t.n_others }}</td>
+      {% if view.digital_on %}<td><span class="status s-{{ t.digital_status.split(' ')[0].split('–')[0] }}">{{ t.digital_status }}</span>
+        {% for d in t.digital %}<br>{% if d.url %}<a href="{{ d.url }}" target="_blank" rel="noopener">{{ d.label }}</a>{% else %}{{ d.label }}{% endif %}{% if d.fills %} <span class="fills" title="What this copy has that you don't: {{ d.fills }}">{{ d.fills | truncate(70, true, " …") }}</span>{% endif %}{% endfor %}</td>{% endif %}
+      {% endif %}
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% if view.titles | selectattr("errors") | list %}<p class="hint">Some sources did not answer for some titles; results for those may be incomplete.</p>{% endif %}
+</section>
+
+{% if view.digital_on %}
+<section class="tab" id="tab-online">
+  {% for t in view.titles if not t.pending and (t.digital or t.possible_digital) %}
+  <div class="panel"><b>{{ t.title or t.title_original }}</b>{% if t.title and t.title_original %} <span class="he" style="display:inline">{{ t.title_original }}</span>{% endif %}
+    <span class="status s-{{ t.digital_status.split(' ')[0].split('–')[0] }}">{{ t.digital_status }}</span>
+    <ul>{% for d in t.digital %}<li>{% if d.want is true %}<span class="want yes">✓ {{ view.want.label }}</span> {% elif d.want is false %}<span class="want no">{{ view.want.label }} not listed</span> {% endif %}{% if d.url %}<a href="{{ d.url }}" target="_blank" rel="noopener">{{ d.label }}</a>{% else %}{{ d.label }}{% endif %}{% if d.holdings %} <span class="muted">— {{ d.holdings[:160] }}</span>{% endif %}{% if d.fills %} <span class="fills">{{ d.fills }}</span>{% endif %}</li>{% endfor %}
+      {% for d in t.possible_digital %}<li class="muted">Unconfirmed: {% if d.url %}<a href="{{ d.url }}" target="_blank" rel="noopener">{{ d.label }}</a>{% else %}{{ d.label }}{% endif %}</li>{% endfor %}</ul>
+  </div>
+  {% else %}<p class="muted">No digital copies found.</p>{% endfor %}
+</section>
+{% endif %}
+
+<script>
+  function showTab(name, scroll) {
+    const btn = document.querySelector('.tabs button[data-tab="' + name + '"]');
+    if (!btn) return;
+    document.querySelectorAll(".tabs button").forEach(x => x.classList.toggle("on", x === btn));
+    document.querySelectorAll(".tab").forEach(t => t.classList.toggle("on", t.id === "tab-" + name));
+    if (name === "libs" && window._map) setTimeout(() => window._map.invalidateSize(), 50);
+    if (scroll) document.querySelector(".tabs").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  document.querySelectorAll(".tabs button").forEach(b => b.addEventListener("click", () => showTab(b.dataset.tab)));
+  document.querySelectorAll(".stat[data-goto]").forEach(c => {
+    if (!document.querySelector('.tabs button[data-tab="' + c.dataset.goto + '"]')) { c.classList.remove("go"); return; }
+    c.setAttribute("role", "button"); c.tabIndex = 0;
+    c.addEventListener("click", () => showTab(c.dataset.goto, true));
+    c.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); showTab(c.dataset.goto, true); } });
+  });
+  (function () {
+    if (!window.L) return;
+    const libs = {{ view.libraries | tojson }}, c = {{ view.center | tojson }}, badges = {{ BADGES | tojson }};
+    const esc = s => String(s || "").replace(/[&<>"]/g, ch => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[ch]));
+    // Popup: the library's titles, each linked to the same record as the title chips.
+    function popup(b) {
+      const line = (e, maybe) => "<li" + (maybe ? ' style="color:#777"' : "") + ">" + (maybe ? "Unconfirmed: " : "") +
+        (e.url ? '<a href="' + esc(e.url) + '" target="_blank" rel="noopener">' + esc(e.title) + " ↗</a>" : esc(e.title)) +
+        (e.call_number ? " <code>" + esc(e.call_number) + "</code>" : "") + "</li>";
+      const held = new Set(b.held.map(e => e.n));
+      const items = b.held.map(e => line(e, false)).concat(b.possible.filter(e => !held.has(e.n)).map(e => line(e, true)));
+      const more = items.length > 12 ? "<li>… and " + (items.length - 12) + " more below</li>" : "";
+      return "<b>" + esc(b.full_name) + "</b> · " + b.miles + " mi" +
+        '<ul style="padding-left:16px;margin:6px 0 0">' + items.slice(0, 12).join("") + more + "</ul>";
+    }
+    const map = window._map = L.map("map").setView([c.lat, c.lon], 7);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+      { maxZoom: 18, attribution: "&copy; OpenStreetMap contributors" }).addTo(map);
+    L.circleMarker([c.lat, c.lon], { radius: 6, color: "#555", fillOpacity: .8 }).addTo(map).bindPopup(c.label);
+    const pts = [[c.lat, c.lon]];
+    libs.filter(b => b.n_titles || b.n_possible).forEach(b => {
+      if (Math.abs(b.lon - c.lon) > 40) return;   // keep the map regional
+      pts.push([b.lat, b.lon]);
+      // the library's coloured initials, as in the lists; title count when more than one title was searched
+      const bd = badges[b.id] || [b.name.slice(0, 3), "#555", "#fff"];
+      const count = libs.length && {{ view.stats.titles }} > 1 && b.n_titles ? '<span class="n">' + b.n_titles + "</span>" : "";
+      const icon = L.divIcon({ className: "mapbadge" + (b.n_titles ? "" : " maybe"), iconSize: null,
+        html: '<span class="badge" style="background:' + bd[1] + ";color:" + bd[2] + '" title="' + esc(b.full_name) +
+          (b.n_titles ? "" : " — unconfirmed match only") + '">' + esc(bd[0]) + (b.n_titles ? "" : "?") + count + "</span>" });
+      L.marker([b.lat, b.lon], { icon }).addTo(map).bindPopup(popup(b), { maxWidth: 320 });
+    });
+    if (pts.length > 1) map.fitBounds(pts, { padding: [30, 30] });
+  })();
+</script>
+{% endif %}
+{% endblock %}

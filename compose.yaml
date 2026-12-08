@@ -1,0 +1,35 @@
+# From ~/periodicals on the server:
+#   docker build --network host -t periodicals-web .    (the firewall blocks Docker's bridge network)
+#   docker compose up -d --force-recreate
+services:
+  web:
+    image: periodicals-web
+    container_name: periodicals-web
+    restart: unless-stopped          # comes back after crashes and reboots
+    network_mode: host               # app listens on 127.0.0.1:8000 only (see Dockerfile)
+    environment:
+      HOLDINGS_WEB_USER: beta
+      HOLDINGS_WEB_PASSWORD_FILE: /run/secrets/web_password
+      HOLDINGS_NLI_KEY_FILE: /run/secrets/nli_key
+      HOLDINGS_EUROPEANA_KEY_FILE: /run/secrets/europeana_key
+    secrets:
+      - web_password                 # the beta password, read raw (any characters)
+      - nli_key                      # NLI Search API key (personal)
+      - europeana_key                # Europeana Search API key (personal; fallback when SPARQL fails)
+    user: "${HOST_UID:-1004}:${HOST_GID:-1005}"   # run as the server account, so ./cache stays writable
+    volumes:
+      - ./cache:/app/cache           # HTTP cache, Otzar title list, search jobs
+    mem_limit: 768m
+    logging:                         # access log (with IPs) capped at 3 x 10 MB; also wiped on every deploy
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+secrets:
+  web_password:
+    file: ./web_password             # one line, chmod 600, not in git
+  nli_key:
+    file: ./nli_key                  # NLI API key, chmod 600, not in git
+  europeana_key:
+    file: ./europeana_key            # Europeana API key, chmod 600, not in git

@@ -1,0 +1,16 @@
+venv
+cache
+uploads
+outputs
+data
+deliverables
+libguide
+.git
+.claude
+**/__pycache__
+.*-key
+.*-api-key
+web.env
+web_password
+nli_key
+europeana_key
