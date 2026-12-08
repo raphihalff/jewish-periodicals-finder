@@ -412,11 +412,13 @@ def job_page(request: Request, job_id: str):
 
 
 @app.get("/jobs/{job_id}/export.xlsx")
-def export(job_id: str):
+def export(request: Request, job_id: str):
     job = jobs.get_job(job_id)
     if not job:
         return Response(status_code=404)
-    data = export_xlsx(build_view(job, jobs.get_items(job_id)))
+    host = (request.headers.get("x-forwarded-host") or request.headers.get("host") or "").split(",")[0].strip()
+    scheme = "http" if host.startswith(("localhost", "127.0.0.1")) else "https"
+    data = export_xlsx(build_view(job, jobs.get_items(job_id)), job, f"{scheme}://{host}/jobs/{job_id}" if host else "")
     return StreamingResponse(io.BytesIO(data), headers={"Content-Disposition": f'attachment; filename="holdings-{job_id}.xlsx"'},
                              media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 
@@ -499,8 +501,10 @@ def build_view(job, items):
             "unique": bool(my) and not near_others and not any(m == "?" for s, m in held.items() if s != my),
             "digital_status": digital_status(digital, possible, ""),
             "digital": _dedupe([(d[0] + (" (search-only)" if d[2] else " (subscription)" if d[1] == "RESTRICTED" else ""),
-                                 d[3], d[4]) for d in digital], wy, wv, mine_text, run),
-            "possible_digital": _dedupe([(d[0], d[3], d[4]) for d in possible]),
+                                 d[3], d[4], _access(d)) for d in digital], wy, wv, mine_text, run,
+                               run or _catalog_run(sources)),
+            "possible_digital": _dedupe([(d[0], d[3], d[4], _access(d)) for d in possible],
+                                        known_run=run or _catalog_run(sources)),
             "online_counts": _online_counts(digital, possible, run or _catalog_run(sources)),
             "best_link": best_link(digital),
             "mine_holdings": {"text": _holdings_line([mine_text]), "from": mine_from} if mine_text else None,
@@ -693,61 +697,159 @@ def _online_counts(digital, possible, run):
     return out
 
 
-def _dedupe(entries, want_year=None, want_vol=None, mine="", run=None):
+def _access(d):
+    """A digital hit tuple (platform, access, search_only, url, holdings, score) -> how it can be read."""
+    if d[2]:
+        return "search-only"
+    return {"OPEN": "free", "RESTRICTED": "subscription", "ONSITE_ONLY": "on site only"}.get(d[1], "")
+
+
+def _run_cover(hold, run):
+    """'whole run' / 'part of the run' when the run is known and the copy lists its years, else ''."""
+    years = years_held(hold) if (run and hold) else None
+    return ("whole run" if run <= years else "part of the run") if years else ""
+
+
+def _dedupe(entries, want_year=None, want_vol=None, mine="", run=None, known_run=None):
     seen, out = set(), []
-    for label, url, hold in entries:
+    for label, url, hold, access in entries:
         if label not in seen:
             seen.add(label)
             a = adds(mine, hold, run) if mine and hold else None
-            out.append({"label": label, "url": url, "holdings": hold,
+            out.append({"label": label, "url": url, "holdings": hold, "access": access,
+                        "covers_run": _run_cover(hold, known_run),
                         "want": covers(hold, want_year, want_vol) if (want_year or want_vol) else None,
                         "fills": a["text"] if a is not None else None})
     return out
 
 
-def export_xlsx(view):
+def export_xlsx(view, job, page_url=""):
+    """The results as a workbook: Search (what was asked), By title, Online (every copy found online),
+    By library (every catalog record), Source status."""
     from openpyxl import Workbook
-    from openpyxl.styles import Font
+    from openpyxl.styles import Alignment, Font
+    p, libs, radius = job["params"], view["libraries"], view["radius"]
+    names = {b["id"]: b["name"] for b in libs}
     wb = Workbook()
-    ws = wb.active
-    ws.title = "By title"
-    libs = view["libraries"]
-    head = ["#", "Title", "Hebrew-script title", "Place", "Years"] + [f"{b['name']} ({b['miles']} mi)" for b in libs] + \
-           ["Other libraries holding", "Digital status", "Digital copies", "Best link", "Unconfirmed digital matches",
-            "Your holdings", "What others add (years/volumes you lack)"]
-    ws.append(head)
+
+    def sheet(title, head, first=False):
+        w = wb.active if first else wb.create_sheet(title)
+        w.title = title
+        w.append(head)
+        for c in w[1]:
+            c.font = Font(bold=True)
+        w.freeze_panes = "A2"
+        return w
+
+    def link(w, col, url):
+        """Make the last row's cell in column `col` (1-based) a clickable link."""
+        if url:
+            c = w.cell(row=w.max_row, column=col)
+            c.hyperlink, c.style = url, "Hyperlink"
+
+    # --- Search: what was searched, so the file explains itself later
+    ws = sheet("Search", ["", ""], first=True)
+    ws.delete_rows(1)
+    created = datetime.date.fromtimestamp(job["created"]).isoformat()
+    want = view.get("want")
+    rows = [("Search", p.get("label") or ""),
+            ("Titles", f"{view['stats']['searched']} of {view['stats']['titles']} searched"
+                       + (" (search cancelled)" if job["status"] == "cancelled" else "")),
+            ("Searched on", fmt_date(created)),
+            ("Libraries within", f"{radius} mi of {view['center']['label']}"),
+            ("Your library", view.get("my_name") or "—"),
+            ("Particular issue", want["label"] if want else "—"),
+            ("Sources searched", f"{len(view['source_status']['rows'])} (see the Source status sheet)"),
+            ("Online collections", "included" if view.get("digital_on") else "not searched"),
+            ("Results page", page_url),
+            ("Results page deleted on", fmt_date(datetime.date.fromtimestamp(jobs.expires(job["created"])).isoformat())),
+            ("", ""),
+            ("Sheets", "By title: one row per title, one column per library. "
+                       "Online: every copy found online, with links. "
+                       "By library: every catalog record, with call numbers, holdings and links. "
+                       "Source status: which sources answered."),
+            ("Library columns", "Y = confirmed, and the library lists what it holds · rec = confirmed record, but no "
+                                "holdings listed (ask the library) · for CJH, the partner library that holds it (YIVO, "
+                                "Leo Baeck Institute…), or 'multiple' · ? = unconfirmed, a similar record: check it · "
+                                "blank = not found")]
+    for k, v in rows:
+        ws.append([k, v])
+        ws.cell(row=ws.max_row, column=1).font = Font(bold=True)
+    for r in ws.iter_rows():
+        if r[0].value == "Results page" and page_url:
+            r[1].hyperlink, r[1].style = page_url, "Hyperlink"
+    ws.column_dimensions["A"].width, ws.column_dimensions["B"].width = 24, 100
+    for r in (len(rows) - 1, len(rows)):
+        ws.cell(row=r, column=2).alignment = Alignment(wrap_text=True, vertical="top")
+
+    # --- By title
+    mine = view.get("my_library")
+    count_head = (f"Other libraries holding within {radius} mi (not yours)" if mine
+                  else f"Libraries holding within {radius} mi")
+    head = (["#", "Title", "Hebrew-script title", "Place", "Years"] + [f"{b['name']} ({b['miles']} mi)" for b in libs]
+            + [count_head] + (["Held by no other library nearby"] if mine else [])
+            + ([f"Particular issue ({want['label']}) listed at"] if want else [])
+            + ["Online status", "Online copies by access", "Unconfirmed online matches", "Best online link",
+               "Your holdings", "What others add (years/volumes you lack)", "Sources that failed"])
+    ws = sheet("By title", head)
     for t in view["titles"]:
         if t["pending"]:
             continue
         marks = {sid: m for _, m, _, sid in t["held"]}
-        ws.append([t["n"], t["title"], t["title_original"], t["place"], t["years"]] +
-                  [marks.get(b["id"], "") for b in libs] +
-                  [t["n_others"], t["digital_status"], "; ".join(d["label"] for d in t["digital"]), t["best_link"],
-                   "; ".join(d["label"] for d in t["possible_digital"]),
-                   (t.get("mine_holdings") or {}).get("text", ""),
-                   "; ".join([f"{next((n for n, _, _, s in t['held'] if s == sid), sid)}: {txt}"
-                              for sid, txt in (t.get("fills") or {}).items() if txt]
-                             + [f"{d['label']}: {d['fills']}" for d in t["digital"] if d.get("fills")])])
-    ws2 = wb.create_sheet("By library")
-    ws2.append(["Library", "Miles", "#", "Title", "Matched record", "Call number", "Location", "Holdings", "Link", "Match",
-                "As of (saved list or export)"])
+        n_near = sum(1 for _, m, miles, sid in t["held"] if m != "?" and miles <= radius)
+        oc = t.get("online_counts") or {}
+        by_access = ", ".join(f"{oc[k]} {w}" for k, w in (("free", "free"), ("subscription", "subscription"),
+                              ("search_only", "search-only"), ("onsite", "on site only")) if oc.get(k))
+        fills = ("; ".join([f"{names.get(sid, sid)}: {txt}" for sid, txt in (t.get("fills") or {}).items() if txt]
+                           + [f"{d['label']}: {d['fills']}" for d in t["digital"] if d.get("fills")]))
+        row = ([t["n"], t["title"], t["title_original"], t["place"], t["years"]] + [marks.get(b["id"], "") for b in libs]
+               + [t["n_others"] if mine else n_near] + (["yes" if t.get("unique") else "no"] if mine else [])
+               + (["; ".join(names.get(sid, sid) for sid, ok in (t.get("want") or {}).items() if ok)
+                   + ("; " if any(d.get("want") for d in t["digital"]) and any((t.get("want") or {}).values()) else "")
+                   + "; ".join(d["label"] for d in t["digital"] if d.get("want"))] if want else [])
+               + [t["digital_status"], by_access, len(t["possible_digital"]) or "", t["best_link"] or "",
+                  (t.get("mine_holdings") or {}).get("text", ""), fills, ", ".join(t.get("errors") or [])])
+        ws.append(row)
+        link(ws, head.index("Best online link") + 1, t["best_link"])
+
+    # --- Online: one row per copy
+    head = ["#", "Title", "Source", "Access", "Match", "Years / volumes", "Covers", "What it adds to yours"] \
+        + (["Has the particular issue"] if want else []) + ["Link"]
+    ws = sheet("Online", head)
+    for t in view["titles"]:
+        if t["pending"]:
+            continue
+        for k, copies in (("confirmed", t["digital"]), ("unconfirmed", t["possible_digital"])):
+            for d in copies:
+                src = d["label"].replace(" (search-only)", "").replace(" (subscription)", "")
+                ws.append([t["n"], t["title"] or t["title_original"], src, d.get("access", ""), k,
+                           d.get("holdings") or "", d.get("covers_run", ""), d.get("fills") or ""]
+                          + ([{True: "yes", False: "not listed"}.get(d.get("want"), "")] if want else [])
+                          + [d.get("url") or ""])
+                link(ws, len(head), d.get("url"))
+
+    # --- By library
+    head = ["Library", "Miles", "#", "Title", "Matched record", "Call number", "Location", "Holdings", "Match",
+            "Found with a shortened title word"] + (["Has the particular issue"] if want else []) \
+        + ["As of (saved list or export)", "Link"]
+    ws = sheet("By library", head)
     for b in libs:
         for k in ("held", "possible"):
             for e in b[k]:
-                ws2.append([b["full_name"], b["miles"], e["n"], e["title"], e["found_title"], e["call_number"],
-                            e["location"], e["holdings"], e["url"], "confident" if k == "held" else "possible",
-                            e.get("asof", "")])
-    ws3 = wb.create_sheet("Source status")
-    ws3.append(["Source", "Titles answered", "Titles failed", "Confirmed matches", "Data", "Problems"])
+                ws.append([b["full_name"], b["miles"], e["n"], e["title"], e["found_title"], e["call_number"],
+                           e["location"], e["holdings"], "confirmed" if k == "held" else "unconfirmed",
+                           "yes" if e.get("wild") else ""]
+                          + ([{True: "yes", False: "not listed"}.get(e.get("want"), "")] if want else [])
+                          + [e.get("asof", ""), e["url"] or ""])
+                link(ws, len(head), e["url"])
+
+    # --- Source status
+    ws = sheet("Source status", ["Source", "Titles answered", "Titles failed", "Confirmed matches", "Data", "Problems"])
     for r in view["source_status"]["rows"]:
-        ws3.append([r["name"], r["ok"], r["failed"], r["matches"], r.get("data", ""),
-                    "; ".join(f"{w} ({n})" for w, n in r["reasons"])])
-    ws3.append([])
-    ws3.append(["Not searched: " + ", ".join(view["source_status"]["not_searched"])])
-    for w in (ws, ws2, ws3):
-        for c in w[1]:
-            c.font = Font(bold=True)
-        w.freeze_panes = "A2"
+        ws.append([r["name"], r["ok"], r["failed"], r["matches"], r.get("data", ""),
+                   "; ".join(f"{w} ({n})" for w, n in r["reasons"])])
+    ws.append([])
+    ws.append(["Not searched: " + ", ".join(view["source_status"]["not_searched"])])
     buf = io.BytesIO()
     wb.save(buf)
     return buf.getvalue()
