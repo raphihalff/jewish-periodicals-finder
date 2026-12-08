@@ -392,6 +392,12 @@ def job_status(job_id: str):
     return JSONResponse(job or {"error": "not found"}, status_code=200 if job else 404)
 
 
+@app.post("/jobs/{job_id}/cancel")
+def job_cancel(job_id: str):
+    jobs.cancel_job(job_id)
+    return RedirectResponse(f"/jobs/{job_id}", status_code=303)
+
+
 @app.get("/jobs/{job_id}", response_class=HTMLResponse)
 def job_page(request: Request, job_id: str):
     job = jobs.get_job(job_id)

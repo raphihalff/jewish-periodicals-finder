@@ -9,12 +9,16 @@
 <h1>{{ job.params.label or "Search" }}</h1>
 {% for w in job.params.warnings %}<div class="notice">{{ w }}</div>{% endfor %}
 
-{% if job.status != "done" %}
+{% if job.status in ("queued", "running") %}
 <div class="panel" id="progress-panel">
   <p id="progress-text">{% if job.status == "queued" %}Waiting for {{ job.queue_position }} earlier search(es)…{% else %}Searching {{ job.done }} of {{ job.total }} title(s)…{% endif %}</p>
   <div class="progress"><div id="bar" style="width: {{ (100 * job.done / job.total) | round }}%"></div></div>
   <p id="source-progress" aria-live="polite"></p>
   <p class="hint">This page updates by itself. You can leave and come back — the link stays valid.</p>
+  <form method="post" action="/jobs/{{ job.id }}/cancel" class="cancel"
+        onsubmit="return confirm('Stop this search?{% if job.total > 1 %} Titles already searched keep their results.{% endif %}')">
+    <button type="submit" class="btn secondary">Cancel search</button>
+  </form>
 </div>
 <script>
   (function poll() {
@@ -32,7 +36,7 @@
         else if (s.answered === s.total) t += " · finishing up…";
         el.textContent = t;
       } else el.textContent = "";
-      if (j.status === "done" || j.status === "failed") location.reload();
+      if (j.status !== "queued" && j.status !== "running") location.reload();
       else if (j.done > {{ job.done }} && j.total > 1 && j.done % 10 === 0) location.reload();
       else setTimeout(poll, 2000);
     }).catch(() => setTimeout(poll, 5000));
@@ -40,6 +44,8 @@
 </script>
 {% endif %}
 {% if job.status == "failed" %}<div class="notice">The search failed: {{ job.error }}</div>{% endif %}
+{% if job.status == "cancelled" %}<div class="notice">Search cancelled{% if job.done %} after {{ job.done }} of {{ job.total }} title(s); the results below cover only those{% endif %}.
+  <a href="/">New search</a></div>{% endif %}
 
 {% if view %}
 {% if view.stats.titles == 1 %}

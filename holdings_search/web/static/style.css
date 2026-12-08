@@ -172,3 +172,4 @@ form:not(.basic) .basic-only { display: none; }
 .stat .n.yes { background: var(--yes); } .stat .n.unsure { background: var(--unsure); }
 .stat .oc .n { padding: 0 4px; border-radius: 4px; color: var(--ink); white-space: nowrap; }
 .stat.go .oc .n::after { content: none; }
+form.cancel { margin: 8px 0 0; }

@@ -193,7 +193,7 @@ def _run(job_id):
         return
     db = _db()
     with db:
-        db.execute("update jobs set status='running' where id=?", (job_id,))
+        db.execute("update jobs set status='running' where id=? and status='queued'", (job_id,))
     connectors = [get_connector(cid) for cid in job["params"]["sources"]]
     # Single titles ask every source at once (each source is a different library, so none gets
     # more requests, only sooner); lists keep to 8 at a time, being long and run back to back.
@@ -202,6 +202,8 @@ def _run(job_id):
         for item in get_items(job_id):
             if item["sources"] is not None:
                 continue                         # finished before a restart
+            if _cancelled(job_id):
+                break
             q = Query(**{**item["query"], "held_years": set(item["query"].get("held_years") or [])})
             _progress[job_id] = Progress([c.id for c in connectors], item["idx"])
             results = search_all(connectors, q, pool, REVIEW, _progress[job_id])
@@ -213,5 +215,20 @@ def _run(job_id):
                            (json.dumps(sources, ensure_ascii=False), job_id, item["idx"]))
                 db.execute("update jobs set done=done+1 where id=?", (job_id,))
     with db:
-        db.execute("update jobs set status='done' where id=?", (job_id,))
+        db.execute("update jobs set status='done' where id=? and status='running'", (job_id,))
     _progress.pop(job_id, None)
+
+
+def _cancelled(job_id):
+    row = _db().execute("select status from jobs where id=?", (job_id,)).fetchone()
+    return not row or row[0] == "cancelled"
+
+
+def cancel_job(job_id):
+    """Stop a queued or running search. A running one stops after the title it is on; titles
+    already searched keep their results."""
+    db = _db()
+    with db:
+        n = db.execute("update jobs set status='cancelled' where id=? and status in ('queued','running')",
+                       (job_id,)).rowcount
+    return n > 0
