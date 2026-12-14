@@ -19,6 +19,7 @@ import time
 
 from rapidfuzz import fuzz, process
 
+from ..diskindex import open_index, reader
 from ..http import PROJECT_ROOT, _session, fetch
 from ..models import DigitalStatus, Hit, Query
 from ..normalize import clean, is_hebrew_script, normalize_title
@@ -26,6 +27,7 @@ from .base import Connector, file_date
 
 BASE = "https://tablet.otzar.org"
 CACHE_FILE = PROJECT_ROOT / "cache" / "otzar_books.json"
+DB_FILE = PROJECT_ROOT / "cache" / "otzar_books.sqlite"     # built from CACHE_FILE (diskindex)
 MAX_AGE_DAYS = 30
 MIN_CANDIDATE_SCORE = 75   # loose prefilter; the matcher makes the real call
 MAX_TITLES = 4             # title/author groups per query to fetch details for
@@ -70,38 +72,48 @@ class OtzarHaHochma(Connector):
     homepage = "https://www.otzar.org"
 
     def __init__(self):
-        self._index = None          # normalized title -> [(id, name, volume, author)]
+        self._keys = None           # normalized titles, for matching; volumes stay on disk (DB_FILE)
         self._lock = threading.Lock()
 
     # ------------------------------------------------------------ index
 
+    def _refresh_list(self):
+        """Fetch a new title list when ours is over MAX_AGE_DAYS old (Otzar refuses this since
+        Nov. 2026: then the last copy is kept, with its date, and not retried or worked around)."""
+        if CACHE_FILE.exists() and time.time() - CACHE_FILE.stat().st_mtime < MAX_AGE_DAYS * 86400:
+            return
+        r = _session.get(f"{BASE}/api/books/info", timeout=(30, 900))
+        if r.status_code in (401, 403) and CACHE_FILE.exists():
+            return                  # touching the file would hide its real date, so it is left as it is
+        r.raise_for_status()
+        books = [[b["id"], clean(b.get("name") or ""), clean(b.get("volume") or ""), clean(b.get("author") or "")]
+                 for b in r.json() if not b.get("inSystemDeleted") and b.get("name")]
+        CACHE_FILE.parent.mkdir(parents=True, exist_ok=True)
+        CACHE_FILE.write_text(json.dumps(books, ensure_ascii=False), "utf-8")
+
+    @staticmethod
+    def _build(c, src):
+        c.execute("create table books (key text, id integer, name text, volume text, author text)")
+        c.executemany("insert into books values (?,?,?,?,?)",
+                      ((normalize_title(b[1]), *b) for b in json.loads(src.read_text("utf-8"))))
+        c.execute("delete from books where key = ''")
+        c.execute("create index books_key on books (key)")
+
     def _load(self):
+        """The normalized titles to match against (about 10 MB, where the whole list took ~90 MB)."""
         with self._lock:
-            if self._index is not None:
-                return self._index
-            books = None
-            if CACHE_FILE.exists() and time.time() - CACHE_FILE.stat().st_mtime < MAX_AGE_DAYS * 86400:
-                books = json.loads(CACHE_FILE.read_text("utf-8"))
-            if books is None:
-                r = _session.get(f"{BASE}/api/books/info", timeout=(30, 900))
-                if r.status_code in (401, 403) and CACHE_FILE.exists():
-                    # Otzar refuses the full title list since Nov. 2026: keep using the last copy
-                    # (results carry its date) rather than retrying or working around the refusal.
-                    # Touching the file would hide its real date, so it is left as it is.
-                    books = json.loads(CACHE_FILE.read_text("utf-8"))
-                else:
-                    r.raise_for_status()
-                    books = [[b["id"], clean(b.get("name") or ""), clean(b.get("volume") or ""),
-                              clean(b.get("author") or "")]
-                             for b in r.json() if not b.get("inSystemDeleted") and b.get("name")]
-                    CACHE_FILE.parent.mkdir(parents=True, exist_ok=True)
-                    CACHE_FILE.write_text(json.dumps(books, ensure_ascii=False), "utf-8")
-            index = {}
-            for b in books:
-                index.setdefault(normalize_title(b[1]), []).append(b)
-            index.pop("", None)
-            self._index = index
-            return index
+            if self._keys is None:
+                self._refresh_list()
+                self._db = open_index(CACHE_FILE, DB_FILE, self._build)
+                with reader(self._db) as c:
+                    self._keys = [k for (k,) in c.execute("select distinct key from books")]
+            return self._keys
+
+    def _volumes(self, key):
+        """[(id, name, volume, author)] of every volume with this normalized title."""
+        with reader(self._db) as c:
+            return [tuple(r) for r in c.execute("select id, name, volume, author from books where key = ? order by id",
+                                                (key,))]
 
     def details(self, book_id):
         body = fetch(self.id, f"{BASE}/api/books/{book_id}", delay=1.0, max_age_days=90)
@@ -116,8 +128,7 @@ class OtzarHaHochma(Connector):
         titles = [t for t in query.all_titles() if is_hebrew_script(t)]
         if not titles:
             return []
-        index = self._load()
-        keys = list(index)
+        keys = self._load()
         found = {}
         for t in titles:
             q = normalize_title(t)
@@ -131,7 +142,7 @@ class OtzarHaHochma(Connector):
         groups = []
         for key in sorted(found, key=found.get, reverse=True):
             by_author = {}
-            for b in index[key]:
+            for b in self._volumes(key):
                 by_author.setdefault(normalize_title(b[3]), []).append(b)
             groups += sorted(by_author.values(), key=len, reverse=True)
         return [self._title_hit(g) for g in groups[:MAX_TITLES]]

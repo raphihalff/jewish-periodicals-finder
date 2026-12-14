@@ -18,15 +18,19 @@ live interface will change then.
 import json
 import re
 import threading
+from array import array
 from pathlib import Path
 
 from rapidfuzz import fuzz, process
 
+from ..diskindex import open_index, reader
+from ..http import PROJECT_ROOT
 from ..models import DigitalStatus, Hit, Query
 from ..normalize import extract_years, normalize_title, strip_article
 from .primo_classic import PrimoClassic
 
 INDEX = Path(__file__).resolve().parent.parent / "cjh_records.json"
+DB_FILE = PROJECT_ROOT / "cache" / "cjh_records.sqlite"     # built from INDEX (diskindex)
 CANDIDATE = 75            # loose prefilter; the matcher makes the real call
 MAX_RECORDS = 25          # names like Tsukunft recur: 17 records in the export
 
@@ -58,26 +62,45 @@ class CJH(PrimoClassic):
         super().__init__(*a, **kw)
         self._idx, self._idx_lock = None, threading.Lock()
 
+    @staticmethod
+    def _build(c, src):
+        data = json.loads(src.read_text("utf-8"))
+        c.execute("create table recs (i integer primary key, rec text)")
+        c.execute("create table forms (form text, i integer)")
+        c.execute("create table ids (kind text, value text, i integer)")
+        c.execute("insert into meta values ('export_date', ?)", (data.get("export_date", ""),))
+        for i, r in enumerate(data["records"]):
+            c.execute("insert into recs values (?, ?)", (i, json.dumps(r, ensure_ascii=False)))
+            for t in [r["title"], r["title_original"], *r["other_titles"]]:
+                c.executemany("insert into forms values (?, ?)", ((n, i) for n in (_forms(t) if t else [])))
+            c.executemany("insert into ids values ('oclc', ?, ?)", ((o, i) for o in r["oclc"]))
+            c.executemany("insert into ids values ('issn', ?, ?)", ((x.replace("-", "").upper(), i) for x in r["issn"]))
+        c.execute("create index ids_kv on ids (kind, value)")
+
     def _index(self):
+        """Title forms (for matching) and their record numbers; the records themselves stay on disk
+        (DB_FILE): ~100 MB in memory as Python objects, a few MB this way."""
         with self._idx_lock:
             if self._idx is None:
-                data = json.loads(INDEX.read_text("utf-8")) if INDEX.exists() else {"records": []}
-                recs = data["records"]
-                forms, owner = [], []
-                for i, r in enumerate(recs):
-                    for t in [r["title"], r["title_original"], *r["other_titles"]]:
-                        for n in (_forms(t) if t else []):
-                            forms.append(n)
-                            owner.append(i)
-                by_id = {}
-                for i, r in enumerate(recs):
-                    for o in r["oclc"]:
-                        by_id.setdefault(("oclc", o), []).append(i)
-                    for s in r["issn"]:
-                        by_id.setdefault(("issn", s.replace("-", "").upper()), []).append(i)
-                self._idx = {"date": data.get("export_date", ""), "recs": recs, "forms": forms,
-                             "owner": owner, "by_id": by_id}
+                if not INDEX.exists():
+                    self._idx = {"date": "", "forms": [], "owner": array("i"), "db": None}
+                    return self._idx
+                db = open_index(INDEX, DB_FILE, self._build)
+                with reader(db) as c:
+                    date = (c.execute("select value from meta where key='export_date'").fetchone() or ("",))[0]
+                    rows = c.execute("select form, i from forms order by rowid").fetchall()
+                self._idx = {"date": date, "forms": [f for f, _ in rows], "owner": array("i", (i for _, i in rows)),
+                             "db": db}
             return self._idx
+
+    def _records(self, ids):
+        with reader(self._idx["db"]) as c:
+            got = dict(c.execute(f"select i, rec from recs where i in ({','.join('?' * len(ids))})", ids))
+        return [json.loads(got[i]) for i in ids if i in got]
+
+    def _by_id(self, kind, value):
+        with reader(self._idx["db"]) as c:
+            return [i for (i,) in c.execute("select i from ids where kind=? and value=? order by rowid", (kind, value))]
 
     def snapshot(self):
         d = self._index()["date"]
@@ -85,12 +108,12 @@ class CJH(PrimoClassic):
 
     def search(self, query: Query) -> list[Hit]:
         idx = self._index()
-        if not idx["recs"]:
+        if not idx["forms"]:
             return super().search(query)
         found = []
         for kind, v in (("oclc", query.oclc), ("issn", (query.issn or "").replace("-", "").upper())):
             if v:
-                found += idx["by_id"].get((kind, v), [])
+                found += self._by_id(kind, v)
         if not found:
             for t in query.all_titles():
                 q = strip_article(normalize_title(t)) if t else ""
@@ -105,7 +128,7 @@ class CJH(PrimoClassic):
         found = list(dict.fromkeys(found))[:MAX_RECORDS]
         if not found:
             return super().search(query)          # catalogued after the export, or spelled very differently
-        return [self._from_export(idx["recs"][i], idx["date"]) for i in found]
+        return [self._from_export(r, idx["date"]) for r in self._records(found)]
 
     def _from_export(self, r, date):
         vols = r["holdings"] or r["item_volumes"]
