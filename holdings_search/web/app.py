@@ -42,12 +42,8 @@ app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
 templates = Jinja2Templates(directory=HERE / "templates")
 
 
-@app.on_event("startup")
-def _warm_suggestions():
-    """Load the title lists for "Did you mean...?" in the background (about 2 s)."""
-    import threading
-    from ..suggest import _load
-    threading.Thread(target=_load, daemon=True).start()
+# The title lists for "Did you mean...?" (~100 MB in memory) load on first use, when a search
+# finds nothing, not at startup: most searches never need them, and the server is small.
 
 # Third-party scrapers stay out of the beta unless their providers agree.
 EXCLUDED = {"worldcat_parsebot"}

@@ -9,6 +9,7 @@ services:
     network_mode: host               # app listens on 127.0.0.1:8000 only (see Dockerfile)
     environment:
       HOLDINGS_NLI_KEY_FILE: /run/secrets/nli_key
+      MALLOC_ARENA_MAX: "2"          # fewer malloc arenas: threads leave less unused memory reserved
       HOLDINGS_EUROPEANA_KEY_FILE: /run/secrets/europeana_key
     secrets:
       - nli_key                      # NLI Search API key (personal)
@@ -16,7 +17,8 @@ services:
     user: "${HOST_UID:-1004}:${HOST_GID:-1005}"   # run as the server account, so ./cache stays writable
     volumes:
       - ./cache:/app/cache           # HTTP cache, Otzar title list, search jobs
-    mem_limit: 768m
+    mem_limit: 450m                  # the whole server has 2 GB and no swap; over this, only the app restarts
+    memswap_limit: 450m              # no swap on top
     logging:                         # access log (with IPs) capped at 3 x 10 MB; also wiped on every deploy
       driver: json-file
       options:
