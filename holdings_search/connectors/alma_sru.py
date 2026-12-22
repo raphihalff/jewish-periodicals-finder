@@ -58,11 +58,13 @@ class AlmaSRU(Connector):
     kind = "physical"
 
     def __init__(self, id, name, institution_code, host=None, lat=None, lon=None, max_records=10,
-                 kind=None, link_template="", serial_link_template=""):
+                 kind=None, link_template="", serial_link_template="", archive_link_templates=None):
         if kind:
             self.kind = kind            # "both" for libraries that also link digital copies (NLI)
         self.link_template = link_template   # record page, e.g. "https://.../{mms}"
         self.serial_link_template = serial_link_template   # if serials have their own page (NLI: /journals/)
+        # archival items' own pages, by the archive named in 906 ("" = any other); NLI: /archives/
+        self.archive_link_templates = archive_link_templates or {}
         self.id = id
         self.name = name
         self.institution_code = institution_code
@@ -168,6 +170,11 @@ class AlmaSRU(Connector):
         serial = len(m.leader) > 7 and m.leader[7] in "si"
         common = dict(source=self.id, institution=self.name, **m.bib())
         fields = m.fields
+        # Archival items (NLI marks them 999 $a ARCHIVE, and names the archive in 906, e.g. CAHJP):
+        # letters, clippings and files in personal archives, which have their own kind of page
+        sub = lambda tag: [MarcRecord.subdict(f).get("a", "") for f in fields if f.get("tag") == tag]
+        archive = ((sub("906") or [""])[0] or "ARCHIVE") if "ARCHIVE" in sub("999") else ""
+        page = self.record_url(mms, serial, archive)
 
         hits = []
         for df in fields:
@@ -181,7 +188,7 @@ class AlmaSRU(Connector):
                 scan = self._open_scan(fields, sf) if ONLINE_LOCATION.search(where) else None
                 if scan:
                     url, platform = scan
-                    url = url or self.record_url(mms, serial)       # the record page leads to the scan
+                    url = url or page       # the record page leads to the scan
                     hits.append(Hit(**common, physical=False, digital=DigitalStatus.OPEN, location=platform,
                                     holdings=holdings, years=extract_years(holdings), url=url))
                     continue
@@ -189,7 +196,7 @@ class AlmaSRU(Connector):
                                 location=" / ".join(x for x in (sf.get("q") or sf.get("b"), sf.get("c")) if x),
                                 call_number=sf.get("d", ""), holdings=holdings,
                                 years=extract_years(holdings),
-                                url=self.record_url(mms, serial)))
+                                url=page))
             elif tag == "AVE":
                 # AVE: m=collection, n=public note, s/t=coverage, u=link.
                 # Libraries often attach free scans elsewhere (NLI points to
@@ -205,18 +212,19 @@ class AlmaSRU(Connector):
                                 digital=DigitalStatus.OPEN if free else DigitalStatus.RESTRICTED,
                                 holdings=sf.get("s", "") or sf.get("t", "") or note,
                                 location=platform or sf.get("m", ""),
-                                url=sf.get("u", "") or self.record_url(mms, serial),
+                                url=sf.get("u", "") or page,
                                 raw={**common.get("raw", {}), "collection": sf.get("m", ""), "note": note},
                                 flags=[] if free else ["licensed_e_resource"]))
-        hits += scan_link_hits(m, common, self.record_url(mms, serial),
+        hits += scan_link_hits(m, common, page,
                                {h.location for h in hits if not h.physical and h.digital == DigitalStatus.OPEN})
         if not hits:
             # Bib record with no inventory attached -- still report it.
-            hits.append(Hit(**common, physical=True, url=self.record_url(mms, serial), flags=["no_inventory_listed"]))
+            hits.append(Hit(**common, physical=True, url=page, flags=["no_inventory_listed"]))
         return hits
 
-    def record_url(self, mms, serial=False):
-        template = (serial and self.serial_link_template) or self.link_template
+    def record_url(self, mms, serial=False, archive=""):
+        arch = archive and (self.archive_link_templates.get(archive) or self.archive_link_templates.get(""))
+        template = arch or (serial and self.serial_link_template) or self.link_template
         return template.format(mms=mms) if template and mms else ""
 
     @staticmethod
@@ -248,7 +256,7 @@ class AlmaPrimoSRU(AlmaSRU):
         super().__init__(*a, **kw)
         self.primo_base, self.primo_vid = primo_base, primo_vid
 
-    def record_url(self, mms, serial=False):
+    def record_url(self, mms, serial=False, archive=""):
         if not (self.primo_base and mms):
             return ""
         return (f"{self.primo_base}/discovery/fulldisplay?docid=alma{mms}"

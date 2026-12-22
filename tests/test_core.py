@@ -565,3 +565,13 @@ def test_hebrew_full_and_defective_spelling():
     h = score_hit(Query(title_original="הדואר", place="New York"),
                   Hit(source="x", institution="X", title="", title_original="הדאר", place="ניו-יורק", record_type="serial"))
     assert h.score >= 80, h.score_notes
+
+
+def test_nli_archive_record_links():
+    # NLI archive items (999 $a ARCHIVE) have /archives/ pages, CAHJP's under its own prefix
+    conn = get_connector("nli_catalog")
+    mms = "990035947140205171"
+    assert conn.record_url(mms, archive="ARCHIVE") == f"https://www.nli.org.il/en/archives/NNL_ARCHIVE_AL{mms}"
+    assert conn.record_url(mms, archive="CAHJP") == f"https://www.nli.org.il/en/archives/NNL_CAHJP{mms}"
+    assert conn.record_url(mms, serial=True).startswith("https://www.nli.org.il/he/journals/")
+    assert "/books/" in conn.record_url(mms)

@@ -453,7 +453,7 @@ def build_view(job, items):
             for h in sources.get(sid, {}).get("hits", []):
                 if not h["physical"] or h["score"] < REVIEW:
                     continue
-                entry = {"n": row["n"], "title": q["title"] or q["title_original"], "found_title": h["title"],
+                entry = {"n": row["n"], "title": q["title"] or q["title_original"], "found_title": h["title"] or h.get("title_original", ""),
                          "call_number": h["call_number"], "location": h["location"], "holdings": h["holdings"],
                          "url": h["url"], "score": h["score"], "institution": h["institution"],
                          "asof": data_note(h), "wild": "wildcard" in (h.get("flags") or []),
